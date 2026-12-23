@@ -1,0 +1,8 @@
+apiVersion: v2
+name: static
+description: A static site, the web objects for an image that serves files
+type: application
+version: 0.43.1
+dependencies:
+  - name: lib-app
+    version: 0.43.1

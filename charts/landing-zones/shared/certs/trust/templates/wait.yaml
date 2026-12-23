@@ -1,0 +1,42 @@
+# Before the Bundles are created or changed, wait until trust-manager's webhook accepts connections: its Deployment is
+# Ready a moment before the cluster routes to it, and a Bundle sent in that moment fails ("no route to host").
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: platform-trust-wait
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: wait
+          image: {{ .Values.waitImage | quote }}
+          command:
+            - sh
+            - -c
+            - until nc -z -w 2 trust-manager.{{ .Release.Namespace }}.svc 443; do sleep 2; done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 16Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL

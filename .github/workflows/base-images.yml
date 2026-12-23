@@ -1,0 +1,101 @@
+# generated — edit in custom/, not here
+name: base-images
+"on":
+  push:
+    branches:
+    - main
+    paths:
+    - "delivery/base-images/**"
+  schedule:
+  - cron: "23 5 * * 1"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: base-images
+  cancel-in-progress: false
+jobs:
+  build:
+    name: "build, sign and bump"
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - name: cosign
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/bin"
+        curl -fsSL --retry 5 -o "$RUNNER_TEMP/bin/cosign" https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-linux-amd64
+        echo "51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe  $RUNNER_TEMP/bin/cosign" | sha256sum -c --quiet
+        chmod +x "$RUNNER_TEMP/bin/cosign"
+        echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+    - name: "signing key"
+      env:
+        COSIGN_KEY: "${{ vars.COSIGN_KEY }}"
+        COSIGN_AWS_ROLE: "${{ vars.COSIGN_AWS_ROLE }}"
+        COSIGN_AWS_REGION: "${{ vars.COSIGN_AWS_REGION }}"
+        COSIGN_GCP_PROVIDER: "${{ vars.COSIGN_GCP_PROVIDER }}"
+        COSIGN_GCP_SERVICE_ACCOUNT: "${{ vars.COSIGN_GCP_SERVICE_ACCOUNT }}"
+        COSIGN_AZURE_CLIENT_ID: "${{ vars.COSIGN_AZURE_CLIENT_ID }}"
+        COSIGN_AZURE_TENANT_ID: "${{ vars.COSIGN_AZURE_TENANT_ID }}"
+      run: ".platform/scripts/signing-key.sh"
+    - name: "build and sign"
+      id: build
+      env:
+        REGISTRY_TOKEN: "${{ github.token }}"
+        COSIGN_PRIVATE_KEY: "${{ secrets.COSIGN_PRIVATE_KEY }}"
+        COSIGN_PASSWORD: "${{ secrets.COSIGN_PASSWORD }}"
+      run: |
+        set -euo pipefail
+        owner="${GITHUB_REPOSITORY_OWNER,,}"
+        echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        cosign signing-config create --out "$RUNNER_TEMP/no-log.json"
+        for dir in delivery/base-images/*/; do
+          preset="$(basename "$dir")"
+          image="ghcr.io/$owner/base/$preset"
+          docker buildx build --push --provenance=false \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --tag "$image:$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/$preset.json" "$dir"
+          digest="$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/$preset.json")"
+          cosign sign --yes --key "$COSIGN_KEY_REF" --signing-config "$RUNNER_TEMP/no-log.json" "$image@$digest"
+          PRESET="$preset" IMAGE="$image" DIGEST="$digest" yq -i '.[strenv(PRESET)] = {"image": strenv(IMAGE), "digest": strenv(DIGEST)}' \
+            delivery/base-images.yaml
+        done
+        if git diff --quiet -- delivery/base-images.yaml; then
+          echo "the base images' digests are unchanged"
+          echo "changed=false" >>"$GITHUB_OUTPUT"
+        else
+          echo "changed=true" >>"$GITHUB_OUTPUT"
+        fi
+    - name: "delivery app token"
+      id: app
+      if: "steps.build.outputs.changed == 'true'"
+      uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+      with:
+        app-id: "${{ vars.DELIVERY_APP_ID }}"
+        private-key: "${{ secrets.DELIVERY_APP_KEY }}"
+        permission-contents: write
+        permission-pull-requests: write
+    - name: "open the bump"
+      if: "steps.build.outputs.changed == 'true'"
+      env:
+        GH_TOKEN: "${{ steps.app.outputs.token }}"
+      run: |
+        set -euo pipefail
+        branch="bump/base-images-$GITHUB_RUN_ID"
+        title="Bump the base images' digests"
+        gh auth setup-git
+        git config user.name "delivery"
+        git config user.email "delivery@users.noreply.github.com"
+        git switch -c "$branch"
+        git add delivery/base-images.yaml
+        git commit -m "$title"
+        git push origin "$branch"
+        gh pr create --base main --head "$branch" --title "$title" \
+          --body "The base-images workflow rebuilt and signed the base images; this writes their new digests."
+        gh pr merge --auto --squash "$branch" || echo "auto-merge is off in this repository: merge the bump by hand"

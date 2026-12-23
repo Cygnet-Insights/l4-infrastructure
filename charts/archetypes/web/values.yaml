@@ -1,0 +1,2 @@
+# Every value is resolved before rendering, and values.schema.json states them all. This chart holds no defaults.
+{}

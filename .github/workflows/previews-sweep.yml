@@ -1,0 +1,44 @@
+# generated — edit in custom/, not here
+name: previews-sweep
+"on":
+  schedule:
+  - cron: "41 4 * * *"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: previews-sweep
+  cancel-in-progress: false
+jobs:
+  sweep:
+    name: "take closed pull requests' previews away"
+    runs-on: ubuntu-24.04
+    steps:
+    - name: "delivery app token"
+      id: app
+      uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+      with:
+        app-id: "${{ vars.DELIVERY_APP_ID }}"
+        private-key: "${{ secrets.DELIVERY_APP_KEY }}"
+        owner: cygnet-insights
+        repositories: l4-infrastructure
+        permission-contents: write
+    - name: "delivery app token over the sources"
+      id: sources
+      uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+      with:
+        app-id: "${{ vars.DELIVERY_APP_ID }}"
+        private-key: "${{ secrets.DELIVERY_APP_KEY }}"
+        owner: cygnet-insights
+        repositories: l4-source
+        permission-pull-requests: read
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - name: "sweep, then ping each environment's previews check"
+      env:
+        GH_TOKEN: "${{ steps.app.outputs.token }}"
+        SOURCES_TOKEN: "${{ steps.sources.outputs.token }}"
+        ENVIRONMENTS: stg
+        HEARTBEAT_STG_PREVIEWS: "${{ secrets.HEARTBEAT_STG_PREVIEWS }}"
+      run: ".platform/scripts/sweep.sh"

@@ -1,0 +1,13 @@
+# yours to edit — written once, never changed by an upgrade
+# OpenCost's prices for this environment, from the landing zone's list prices: a vCPU's hour, a GiB of memory's and a
+# GiB of volume's, the workers' hour split evenly between their vCPUs and their memory. Set them from the prices you
+# pay, a discount or a commitment among them; the weekly report's cost reads what OpenCost prices.
+opencost:
+  customPricing:
+    costModel:
+      description: "aws-eks list prices, USD an hour, a worker's split evenly by vCPU and GiB"
+      CPU: "0.018800"
+      spotCPU: "0.018800"
+      RAM: "0.004700"
+      spotRAM: "0.004700"
+      storage: "0.000110"

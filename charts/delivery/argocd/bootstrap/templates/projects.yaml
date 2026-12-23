@@ -1,0 +1,126 @@
+# The four projects: root may create Applications and ApplicationSets in argocd alone; platform takes the client
+# repository and the platform services' chart repositories, any namespace and cluster-scoped kinds; workloads and custom
+# take the client repository and the admitted kinds alone, workloads in the cluster's app namespaces, custom in those
+# and its own custom-*. Each keeps the deny-list of the platform's namespaces, so a wrong allowlist still cannot reach
+# them, and admits Namespaces by name alone, so an Application can create its own but never relabel another. Where the
+# environment takes previews, a fifth, previews, takes the client repository and the admitted kinds in the previews'
+# namespaces alone, a pull request's each, and makes those namespaces, which no other project's pattern names.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: root
+spec:
+  description: The root Application, which holds the others.
+  sourceRepos:
+    - {{ .Values.repository.url | quote }}
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: argocd
+  namespaceResourceWhitelist:
+    - group: argoproj.io
+      kind: Application
+    - group: argoproj.io
+      kind: ApplicationSet
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+spec:
+  description: The platform services, each a release of a pinned upstream chart.
+  sourceRepos:
+    - {{ .Values.repository.url | quote }}
+    {{- range .Values.chartRepositories }}
+    - {{ . | quote }}
+    {{- end }}
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: workloads
+spec:
+  description: The client's workloads, in the cluster's app namespaces alone, of the admitted kinds.
+  sourceRepos:
+    - {{ .Values.repository.url | quote }}
+  destinations:
+    {{- range .Values.deniedTargets }}
+    - server: {{ .server }}
+      namespace: {{ .namespace | quote }}
+    {{- end }}
+    {{- range .Values.appNamespaces }}
+    - server: https://kubernetes.default.svc
+      namespace: {{ . | quote }}
+    {{- end }}
+  clusterResourceWhitelist:
+    {{- range .Values.appNamespaces }}
+    - group: ""
+      kind: Namespace
+      name: {{ . | quote }}
+    {{- end }}
+  namespaceResourceWhitelist:
+    {{- range .Values.namespacedKinds }}
+    - group: {{ .group | quote }}
+      kind: {{ .kind | quote }}
+    {{- end }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: custom
+spec:
+  description: The client's custom apps, in custom-* and the cluster's app namespaces, of the admitted kinds.
+  sourceRepos:
+    - {{ .Values.repository.url | quote }}
+  destinations:
+    {{- range .Values.deniedTargets }}
+    - server: {{ .server }}
+      namespace: {{ .namespace | quote }}
+    {{- end }}
+    - server: https://kubernetes.default.svc
+      namespace: custom-*
+    {{- range .Values.appNamespaces }}
+    - server: https://kubernetes.default.svc
+      namespace: {{ . | quote }}
+    {{- end }}
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+      name: custom-*
+  namespaceResourceWhitelist:
+    {{- range .Values.namespacedKinds }}
+    - group: {{ .group | quote }}
+      kind: {{ .kind | quote }}
+    {{- end }}
+{{- with .Values.previewNamespaces }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: previews
+spec:
+  description: The previews of the environment's web workloads, each a pull request's, in its own namespace alone.
+  sourceRepos:
+    - {{ $.Values.repository.url | quote }}
+  destinations:
+    {{- range . }}
+    - server: https://kubernetes.default.svc
+      namespace: {{ . | quote }}
+    {{- end }}
+  clusterResourceWhitelist:
+    {{- range . }}
+    - group: ""
+      kind: Namespace
+      name: {{ . | quote }}
+    {{- end }}
+  namespaceResourceWhitelist:
+    {{- range $.Values.namespacedKinds }}
+    - group: {{ .group | quote }}
+      kind: {{ .kind | quote }}
+    {{- end }}
+{{- end }}

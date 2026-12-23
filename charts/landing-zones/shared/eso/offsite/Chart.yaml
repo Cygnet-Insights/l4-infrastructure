@@ -1,0 +1,4 @@
+apiVersion: v2
+name: offsite
+description: The zone's offsite store, published in the store in the objectstore shape for the backup service.
+version: 0.1.0

@@ -1,0 +1,60 @@
+# generated — edit in custom/, not here
+name: preview
+"on":
+  workflow_call:
+    inputs:
+      workload:
+        type: string
+        required: true
+      pr:
+        type: string
+        required: true
+      state:
+        type: string
+        required: true
+      source:
+        type: string
+        required: true
+      ref:
+        type: string
+        required: true
+      digest:
+        type: string
+        required: false
+        default: ""
+      environments:
+        type: string
+        required: true
+    secrets:
+      DELIVERY_APP_KEY:
+        required: true
+permissions:
+  contents: read
+jobs:
+  copy:
+    name: "write the preview's copy"
+    runs-on: ubuntu-24.04
+    steps:
+    - name: "delivery app token"
+      id: app
+      uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+      with:
+        app-id: "${{ vars.DELIVERY_APP_ID }}"
+        private-key: "${{ secrets.DELIVERY_APP_KEY }}"
+        owner: "${{ github.repository_owner }}"
+        repositories: "${{ github.event.repository.name }}"
+        permission-contents: write
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - name: "write or take away the copy on branch previews"
+      env:
+        GH_TOKEN: "${{ steps.app.outputs.token }}"
+        WORKLOAD: "${{ inputs.workload }}"
+        PR: "${{ inputs.pr }}"
+        STATE: "${{ inputs.state }}"
+        SOURCE: "${{ inputs.source }}"
+        REF: "${{ inputs.ref }}"
+        DIGEST: "${{ inputs.digest }}"
+        ENVIRONMENTS: "${{ inputs.environments }}"
+      run: ".platform/scripts/preview.sh"

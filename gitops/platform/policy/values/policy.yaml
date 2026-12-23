@@ -1,0 +1,7 @@
+supplyChain:
+  excludedNamespaces: [kube-system, kyverno]
+floor:
+  validationActions: [Audit, Warn]
+  excludedNamespaces: [argo-rollouts, argocd, audit, cert-manager, cis-benchmark, envoy-gateway-system, external-dns,
+    external-secrets, keda, kube-node-lease, kube-public, kube-system, kyverno, local-path-storage, login, monitoring,
+    openbao, opencost, platform-system, reloader, tetragon, velero]

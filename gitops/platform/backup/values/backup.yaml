@@ -1,0 +1,6 @@
+schedule:
+  cron: "0 3 * * *"
+  ttl: 720h0m0s
+  excludedNamespaces: [kube-system, velero]
+heartbeat:
+  fresh: 26h

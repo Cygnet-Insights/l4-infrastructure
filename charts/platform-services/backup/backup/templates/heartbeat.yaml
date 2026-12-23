@@ -1,0 +1,20 @@
+# The backup's heartbeat: alert BackupFresh fires while the daily schedule's last success is younger than a day and its
+# slack, and Alertmanager sends it every hour to the environment's backup check (the observability service's receiver
+# backup-heartbeat), so a missed or failing backup stops the pulse and the check pages at its window, the schedule and
+# 12 hours. The metric survives Velero's restarts.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: backup-heartbeat
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: backup-heartbeat
+      rules:
+        - alert: BackupFresh
+          expr: time() - velero_backup_last_successful_timestamp{schedule="daily"} < {{ .Values.heartbeat.fresh | trimSuffix "h" | int }} * 3600
+          labels:
+            severity: none
+          annotations:
+            summary: The daily backup succeeded within the last {{ .Values.heartbeat.fresh }}.

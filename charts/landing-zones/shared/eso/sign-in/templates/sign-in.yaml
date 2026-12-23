@@ -1,0 +1,43 @@
+# The sign-ins the zone's broker signs people in for: for each environment, its issuer and each workload's client id,
+# client secret and cookie secret, published at its {client}/{env}/sign-in path through the publisher store the zone
+# makes for ServiceAccount platform-system/sign-in, which writes those paths and nothing else; each workload's proxy
+# reads them there.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sign-in
+{{- range $place, $site := .Values.sites }}
+{{- $name := printf "sign-in-%s" (index (splitList "/" $site.path) 1) }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+type: Opaque
+stringData:
+  issuer: {{ $site.issuer | quote }}
+  {{- range $index, $workload := $site.workloads }}
+  {{- $secrets := index $.Values.secrets (printf "s%dw%d" $place $index) }}
+  {{ printf "%s-client-id" $workload.name }}: {{ $workload.client | quote }}
+  {{ printf "%s-client-secret" $workload.name }}: {{ $secrets.clientSecret | quote }}
+  {{ printf "%s-cookie-secret" $workload.name }}: {{ $secrets.cookieSecret | quote }}
+  {{- end }}
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: {{ $name }}
+spec:
+  refreshInterval: 1m
+  secretStoreRefs:
+    - kind: ClusterSecretStore
+      name: {{ $.Values.publisherStore }}
+  selector:
+    secret:
+      name: {{ $name }}
+  dataTo:
+    - storeRef:
+        kind: ClusterSecretStore
+        name: {{ $.Values.publisherStore }}
+      remoteKey: {{ $site.path | quote }}
+{{- end }}

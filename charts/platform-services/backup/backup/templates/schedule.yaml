@@ -1,0 +1,41 @@
+# The daily backup of every namespace but the cluster's own, each volume copied by the node agent (the canonical
+# classes make local volumes, which it can read), kept for the profile's time. CloudNativePG's data and WAL volumes
+# are skipped, since each database keeps its own backups, consistent where a volume copy would not be, and so are
+# emptyDir volumes, scratch space a pod makes again.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backup-volume-policy
+data:
+  policy.yaml: |
+    version: v1
+    volumePolicies:
+      - conditions:
+          pvcLabels:
+            cnpg.io/pvcRole: PG_DATA
+        action:
+          type: skip
+      - conditions:
+          pvcLabels:
+            cnpg.io/pvcRole: PG_WAL
+        action:
+          type: skip
+      - conditions:
+          volumeTypes: [emptyDir]
+        action:
+          type: skip
+---
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: daily
+spec:
+  schedule: {{ .Values.schedule.cron | quote }}
+  useOwnerReferencesInBackup: false
+  template:
+    ttl: {{ .Values.schedule.ttl | quote }}
+    excludedNamespaces: {{ toJson .Values.schedule.excludedNamespaces }}
+    defaultVolumesToFsBackup: true
+    resourcePolicy:
+      kind: configmap
+      name: backup-volume-policy

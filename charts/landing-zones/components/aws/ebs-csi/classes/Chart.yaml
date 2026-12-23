@@ -1,0 +1,4 @@
+apiVersion: v2
+name: platform-storage
+description: The canonical StorageClasses standard and fast on EBS gp3 volumes, through the EBS CSI driver.
+version: 0.1.0

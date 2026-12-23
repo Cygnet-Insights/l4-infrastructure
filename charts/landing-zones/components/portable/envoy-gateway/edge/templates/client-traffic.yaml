@@ -1,0 +1,17 @@
+# With an edge in front of Gateway platform, every connection comes from the edge's addresses or the zone's own, so
+# the proxies take the client's address from X-Forwarded-For, trusting the hops those ranges add alone: an access log
+# or a rate limit sees the client, never the edge, and a client cannot name an address of its own choosing.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: platform-edge
+  namespace: platform-system
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: platform
+  clientIPDetection:
+    xForwardedFor:
+      trustedCIDRs:
+        {{- toYaml .Values.trustedRanges | nindent 8 }}

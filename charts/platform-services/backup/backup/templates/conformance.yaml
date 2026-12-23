@@ -1,0 +1,17 @@
+# Live conformance: the backup service's own probe, recorded beside the observability service's as
+# platform:conformance:probe, 1 while the daily schedule last succeeded within a day and its slack, 0 otherwise, the
+# live counterpart of the backup's pulse. It reaches your provider's monitoring over telemetry, for its weekly report.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: backup-conformance
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: backup-conformance
+      rules:
+        - record: platform:conformance:probe
+          expr: clamp_max(count(time() - velero_backup_last_successful_timestamp{schedule="daily"} < {{ .Values.heartbeat.fresh | trimSuffix "h" | int }} * 3600), 1) or on() vector(0)
+          labels:
+            probe: backups-recent

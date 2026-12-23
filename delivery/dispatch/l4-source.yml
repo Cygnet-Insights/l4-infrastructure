@@ -1,0 +1,61 @@
+# generated — edit in custom/, not here
+name: "build in cygnet-insights/l4-infrastructure"
+"on":
+  push:
+    branches:
+    - main
+  pull_request:
+    types:
+    - opened
+    - synchronize
+    - reopened
+    - closed
+permissions: {}
+jobs:
+  dispatch:
+    if: "github.event_name == 'push'"
+    name: "start github.com/cygnet-insights/l4-source's builds"
+    runs-on: ubuntu-24.04
+    steps:
+    - name: "dispatch app token"
+      id: app
+      uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+      with:
+        app-id: "${{ vars.DISPATCH_APP_ID }}"
+        private-key: "${{ secrets.DISPATCH_APP_KEY }}"
+        owner: cygnet-insights
+        repositories: l4-infrastructure
+        permission-actions: write
+    - name: "start the builds"
+      env:
+        GH_TOKEN: "${{ steps.app.outputs.token }}"
+        REPOSITORY: cygnet-insights/l4-infrastructure
+      run: |
+        set -euo pipefail
+        gh workflow run build-app.yml --repo "$REPOSITORY" -f ref="$GITHUB_SHA"
+        gh workflow run build-site.yml --repo "$REPOSITORY" -f ref="$GITHUB_SHA"
+  preview:
+    name: "start the previews of github.com/cygnet-insights/l4-source's pull request"
+    if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository"
+    runs-on: ubuntu-24.04
+    steps:
+    - name: "dispatch app token"
+      id: app
+      uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+      with:
+        app-id: "${{ vars.DISPATCH_APP_ID }}"
+        private-key: "${{ secrets.DISPATCH_APP_KEY }}"
+        owner: cygnet-insights
+        repositories: l4-infrastructure
+        permission-actions: write
+    - name: "start the previews"
+      env:
+        GH_TOKEN: "${{ steps.app.outputs.token }}"
+        REPOSITORY: cygnet-insights/l4-infrastructure
+        PR: "${{ github.event.pull_request.number }}"
+        REF: "${{ github.event.pull_request.head.sha }}"
+        STATE: "${{ github.event.action == 'closed' && 'closed' || 'open' }}"
+      run: |
+        set -euo pipefail
+        gh workflow run preview-app.yml --repo "$REPOSITORY" -f pr="$PR" -f ref="$REF" -f state="$STATE"
+        gh workflow run preview-site.yml --repo "$REPOSITORY" -f pr="$PR" -f ref="$REF" -f state="$STATE"

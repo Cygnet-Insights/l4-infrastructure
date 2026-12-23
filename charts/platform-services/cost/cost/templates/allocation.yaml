@@ -1,0 +1,24 @@
+# Each namespace's hourly cost, recorded as platform:cost:allocation_hourly: the CPU and memory its containers are
+# allocated on each node, at that node's hourly prices, which OpenCost exports from the prices this environment's values
+# give it. The series is on the telemetry allowlist, so your provider's monitoring reads the week's and the month's
+# cost by namespace for its weekly report, a ticket where the month runs past the budget or a namespace's week rises
+# sharply on the one before.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cost-allocation
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: cost-allocation
+      interval: 5m
+      rules:
+        - record: platform:cost:allocation_hourly
+          expr: >-
+            sum by (namespace) (
+              sum by (namespace, node) (container_cpu_allocation)
+                * on (node) group_left () avg by (node) (node_cpu_hourly_cost)
+              + sum by (namespace, node) (container_memory_allocation_bytes) / 1073741824
+                * on (node) group_left () avg by (node) (node_ram_hourly_cost)
+            )

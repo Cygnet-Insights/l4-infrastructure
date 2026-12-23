@@ -1,0 +1,1189 @@
+{
+  "$defs": {
+    "AddressEgress": {
+      "additionalProperties": false,
+      "description": "Hosts reached at any address but except, the cluster's own ranges and link-local, on these ports.",
+      "properties": {
+        "except": {
+          "items": {
+            "$ref": "#/$defs/Cidr"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "ports": {
+          "items": {
+            "$ref": "#/$defs/TcpPort"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "ports",
+        "except"
+      ],
+      "type": "object"
+    },
+    "Amount": {
+      "additionalProperties": false,
+      "description": "A CPU and a memory amount, both required.",
+      "properties": {
+        "cpu": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "memory": {
+          "$ref": "#/$defs/Quantity"
+        }
+      },
+      "required": [
+        "cpu",
+        "memory"
+      ],
+      "type": "object"
+    },
+    "Argument": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "CanaryCheck": {
+      "additionalProperties": false,
+      "description": "What the canary's check asks of the new revision's pods: its readiness path, on its readiness port.\n\nThe canary's Service serves that port on port 80, where the check asks it.",
+      "properties": {
+        "path": {
+          "pattern": "^/\\S*$",
+          "type": "string"
+        },
+        "port": {
+          "oneOf": [
+            {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/PortName"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "port"
+      ],
+      "type": "object"
+    },
+    "CanaryStep": {
+      "additionalProperties": false,
+      "description": "One step of a canary: the share of the replicas the new revision takes, then how long it waits there.",
+      "properties": {
+        "pause": {
+          "pattern": "^[1-9][0-9]*(s|m|h)$",
+          "type": "string"
+        },
+        "weight": {
+          "maximum": 99,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "weight",
+        "pause"
+      ],
+      "type": "object"
+    },
+    "Cidr": {
+      "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])/(3[0-2]|[12]?[0-9])$",
+      "type": "string"
+    },
+    "CloudEndpoint": {
+      "additionalProperties": false,
+      "description": "Where the workload's cloud credentials come from: an address range, the cluster's own ranges left out of a wide one, and its ports.",
+      "properties": {
+        "cidr": {
+          "$ref": "#/$defs/Cidr"
+        },
+        "except": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Cidr"
+          },
+          "type": "array"
+        },
+        "ports": {
+          "items": {
+            "$ref": "#/$defs/TcpPort"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "cidr",
+        "ports"
+      ],
+      "type": "object"
+    },
+    "CloudIdentityValues": {
+      "additionalProperties": false,
+      "description": "The workload's own cloud identity, bound to its service account by the cluster: the addresses its credentials come from, which its network policy opens.",
+      "properties": {
+        "endpoints": {
+          "items": {
+            "$ref": "#/$defs/CloudEndpoint"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "endpoints"
+      ],
+      "type": "object"
+    },
+    "Command": {
+      "items": {
+        "$ref": "#/$defs/Argument"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "ContainerPort": {
+      "maximum": 65535,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "ContainerProbe": {
+      "additionalProperties": false,
+      "description": "One probe with exactly one handler, httpGet, tcpSocket or exec, and optionally its timing.\n\nKubernetes gives a handler one second and probes every ten; an exec handler that starts a runtime needs longer, so\na probe may set timeoutSeconds, up to a minute, and periodSeconds, up to five, and a slow first start the startup\nprobe's failureThreshold.",
+      "oneOf": [
+        {
+          "required": [
+            "httpGet"
+          ]
+        },
+        {
+          "required": [
+            "tcpSocket"
+          ]
+        },
+        {
+          "required": [
+            "exec"
+          ]
+        }
+      ],
+      "properties": {
+        "exec": {
+          "$ref": "#/$defs/Exec"
+        },
+        "failureThreshold": {
+          "$ref": "#/$defs/ProbeFailures"
+        },
+        "httpGet": {
+          "$ref": "#/$defs/HttpGet"
+        },
+        "periodSeconds": {
+          "$ref": "#/$defs/ProbePeriod"
+        },
+        "tcpSocket": {
+          "$ref": "#/$defs/TcpSocket"
+        },
+        "timeoutSeconds": {
+          "$ref": "#/$defs/ProbeTimeout"
+        }
+      },
+      "type": "object"
+    },
+    "ContainerProbes": {
+      "additionalProperties": false,
+      "description": "The container's probes: liveness and readiness always, startup for a slow start.",
+      "properties": {
+        "liveness": {
+          "$ref": "#/$defs/OneProbe"
+        },
+        "readiness": {
+          "$ref": "#/$defs/OneProbe"
+        },
+        "startup": {
+          "$ref": "#/$defs/OneProbe"
+        }
+      },
+      "required": [
+        "liveness",
+        "readiness"
+      ],
+      "type": "object"
+    },
+    "ContainerResources": {
+      "additionalProperties": false,
+      "description": "What the container is guaranteed and the most it may use, both resolved.",
+      "properties": {
+        "limits": {
+          "$ref": "#/$defs/Amount"
+        },
+        "requests": {
+          "$ref": "#/$defs/Amount"
+        }
+      },
+      "required": [
+        "requests",
+        "limits"
+      ],
+      "type": "object"
+    },
+    "Destination": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/PodDestination"
+        },
+        {
+          "$ref": "#/$defs/NetworkDestination"
+        }
+      ]
+    },
+    "DigestRef": {
+      "pattern": "^(localhost|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+)(:[0-9]{1,5})?(/[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*)+@sha256:[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "Directory": {
+      "pattern": "^(/[A-Za-z0-9._-]+)+$",
+      "type": "string"
+    },
+    "EgressValues": {
+      "additionalProperties": false,
+      "description": "The hosts outside the cluster the workload reaches: some at any address, some by their names.",
+      "properties": {
+        "addresses": {
+          "$ref": "#/$defs/AddressEgress"
+        },
+        "names": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/NameEgress"
+          },
+          "type": "array"
+        },
+        "providers": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ProviderEgress"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Env": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/Variable"
+      },
+      "type": "object"
+    },
+    "EnvName": {
+      "pattern": "^[A-Z][A-Z0-9_]*$",
+      "type": "string"
+    },
+    "Exec": {
+      "additionalProperties": false,
+      "description": "A command probe: the command run in the container, which must exit 0.",
+      "properties": {
+        "command": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "type": "object"
+    },
+    "ExtraContainer": {
+      "additionalProperties": false,
+      "description": "Reserved, unscheduled: a sidecar container beside the workload's own.",
+      "properties": {
+        "image": {
+          "$ref": "#/$defs/DigestRef"
+        },
+        "name": {
+          "$ref": "#/$defs/Identifier"
+        }
+      },
+      "required": [
+        "name",
+        "image"
+      ],
+      "type": "object"
+    },
+    "ExtraContainers": {
+      "items": {
+        "$ref": "#/$defs/ExtraContainer"
+      },
+      "not": {},
+      "type": "array",
+      "x-reserved": "unscheduled"
+    },
+    "ExtraVolumes": {
+      "$ref": "#/$defs/Volumes",
+      "not": {},
+      "x-reserved": "unscheduled"
+    },
+    "FileKey": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "type": "string"
+    },
+    "FileName": {
+      "maxLength": 253,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "type": "string"
+    },
+    "FilePath": {
+      "pattern": "^(/[A-Za-z0-9._-]+)+$",
+      "type": "string"
+    },
+    "GatewayPeer": {
+      "additionalProperties": false,
+      "description": "Where a workload's egress reaches Gateway platform's proxies, for an ingress that runs them as pods.\n\nnamespace is the proxies', labels select them there, and port is the container port their HTTPS listener binds.",
+      "properties": {
+        "labels": {
+          "additionalProperties": {
+            "$ref": "#/$defs/_LabelValue"
+          },
+          "minLength": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/_LabelKey"
+          },
+          "type": "object"
+        },
+        "namespace": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "port": {
+          "$ref": "#/$defs/ContainerPort"
+        }
+      },
+      "required": [
+        "namespace",
+        "labels",
+        "port"
+      ],
+      "type": "object"
+    },
+    "GroupName": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+      "type": "string"
+    },
+    "Hostname": {
+      "maxLength": 253,
+      "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$",
+      "type": "string"
+    },
+    "HttpGet": {
+      "additionalProperties": false,
+      "description": "An HTTP GET probe: the path to request and the container port.\n\nhostHeader: domain sends the workload's first domain as Host, for an app that refuses the pod's own address.",
+      "properties": {
+        "hostHeader": {
+          "const": "domain",
+          "type": "string"
+        },
+        "path": {
+          "pattern": "^/\\S*$",
+          "type": "string"
+        },
+        "port": {
+          "oneOf": [
+            {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/PortName"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "port"
+      ],
+      "type": "object"
+    },
+    "Identifier": {
+      "pattern": "^[a-z]([a-z0-9-]{0,38}[a-z0-9])?$",
+      "type": "string"
+    },
+    "LinuxCapability": {
+      "pattern": "^[A-Z][A-Z0-9_]*$",
+      "type": "string"
+    },
+    "MetricsValues": {
+      "additionalProperties": false,
+      "description": "Where the platform's Prometheus scrapes the workload, through a ServiceMonitor: the port by name and the path.\n\nThe workload's network policy admits Prometheus's namespace on that port alone.",
+      "properties": {
+        "path": {
+          "pattern": "^/\\S*$",
+          "type": "string"
+        },
+        "port": {
+          "$ref": "#/$defs/PortName"
+        }
+      },
+      "required": [
+        "port",
+        "path"
+      ],
+      "type": "object"
+    },
+    "MountPath": {
+      "pattern": "^/\\S*$",
+      "type": "string"
+    },
+    "NameEgress": {
+      "additionalProperties": false,
+      "description": "Names reached on these ports, each held to the addresses it resolves to.",
+      "properties": {
+        "names": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Hostname"
+          },
+          "type": "array"
+        },
+        "patterns": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/NamePattern"
+          },
+          "type": "array"
+        },
+        "ports": {
+          "items": {
+            "$ref": "#/$defs/TcpPort"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "ports"
+      ],
+      "type": "object"
+    },
+    "NamePattern": {
+      "pattern": "^\\*\\*\\.[a-z0-9]([a-z0-9.-]*[a-z0-9])?$",
+      "type": "string"
+    },
+    "Namespace": {
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+      "type": "string"
+    },
+    "Need": {
+      "additionalProperties": false,
+      "description": "A data service the workload reads: its secret's keys, each an env var, and where its ports open.\n\nenv adds variables of the app's own names, each a template the need's ExternalSecret renders over the service's\nkeys into the same Secret, read after the need's own. to is where the service runs, which egress names as the ports'\ndestination: its pods in the data namespace, or the zone's data network for one outside the cluster. peer is the\ningress's, for a service the workload reaches through Gateway platform where the ingress runs it as proxy pods:\negress opens that too.",
+      "properties": {
+        "env": {
+          "additionalProperties": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "default": {},
+          "propertyNames": {
+            "$ref": "#/$defs/Variable"
+          },
+          "type": "object"
+        },
+        "keys": {
+          "items": {
+            "$ref": "#/$defs/SecretKey"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "name": {
+          "$ref": "#/$defs/Identifier"
+        },
+        "peer": {
+          "$ref": "#/$defs/GatewayPeer"
+        },
+        "ports": {
+          "items": {
+            "$ref": "#/$defs/ContainerPort"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "to": {
+          "$ref": "#/$defs/Destination"
+        }
+      },
+      "required": [
+        "name",
+        "keys",
+        "ports",
+        "to"
+      ],
+      "type": "object"
+    },
+    "NetworkDestination": {
+      "additionalProperties": false,
+      "description": "A need's destination outside the cluster: the zone's data network, a managed service's range.",
+      "properties": {
+        "cidr": {
+          "$ref": "#/$defs/Cidr"
+        },
+        "kind": {
+          "const": "network",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "cidr"
+      ],
+      "type": "object"
+    },
+    "OneProbe": {
+      "$ref": "#/$defs/ContainerProbe"
+    },
+    "PinnedRef": {
+      "pattern": "^[a-z0-9.-]+(:[0-9]+)?/[a-z0-9._/-]+(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "PodDestination": {
+      "additionalProperties": false,
+      "description": "A need's destination inside the cluster: its service's pods, labelled so, in namespace.",
+      "properties": {
+        "kind": {
+          "const": "pods",
+          "type": "string"
+        },
+        "labels": {
+          "additionalProperties": {
+            "$ref": "#/$defs/_LabelValue"
+          },
+          "minLength": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/_LabelKey"
+          },
+          "type": "object"
+        },
+        "namespace": {
+          "$ref": "#/$defs/Identifier"
+        }
+      },
+      "required": [
+        "kind",
+        "namespace",
+        "labels"
+      ],
+      "type": "object"
+    },
+    "PoolValues": {
+      "additionalProperties": false,
+      "description": "A workload's pool: lib-app selects its nodes by platform/pool and tolerates their taint.\n\nresource, where the pool's nodes carry an accelerator, is the device each of the workload's pods requests one of;\nits release steps request none.",
+      "properties": {
+        "name": {
+          "pattern": "^[a-z][a-z0-9]{0,11}$",
+          "type": "string"
+        },
+        "resource": {
+          "pattern": "^[a-z0-9.-]+/[a-z0-9-]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "PortName": {
+      "pattern": "^[a-z]([a-z0-9-]{0,13}[a-z0-9])?$",
+      "type": "string"
+    },
+    "ProbeFailures": {
+      "maximum": 360,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "ProbePeriod": {
+      "maximum": 300,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "ProbeTimeout": {
+      "maximum": 60,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "ProviderEgress": {
+      "additionalProperties": false,
+      "description": "A cloud provider's own hosts the workload depends on, as platform.yaml declares them, reached on these ports, each held to the addresses it resolves to.",
+      "properties": {
+        "names": {
+          "items": {
+            "$ref": "#/$defs/Hostname"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "ports": {
+          "items": {
+            "$ref": "#/$defs/TcpPort"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "ports",
+        "names"
+      ],
+      "type": "object"
+    },
+    "Quantity": {
+      "pattern": "^[0-9]+(\\.[0-9]+)?(m|Ki|Mi|Gi|Ti|k|M|G|T)?$",
+      "type": "string"
+    },
+    "Release": {
+      "additionalProperties": false,
+      "description": "One-off steps of each release, each run again at every sync and so safe to repeat.\n\nbefore runs ahead of the new version, which rolls out only when it succeeds; after runs once it is up.",
+      "properties": {
+        "after": {
+          "$ref": "#/$defs/ReleaseStep"
+        },
+        "before": {
+          "$ref": "#/$defs/ReleaseStep"
+        }
+      },
+      "type": "object"
+    },
+    "ReleaseStep": {
+      "additionalProperties": false,
+      "description": "One step: the workload's image run once with this command or these arguments in place of its own.",
+      "properties": {
+        "args": {
+          "$ref": "#/$defs/Command"
+        },
+        "command": {
+          "$ref": "#/$defs/Command"
+        }
+      },
+      "type": "object"
+    },
+    "Replicas": {
+      "additionalProperties": false,
+      "description": "A replica range: fixed when min equals max, else an HPA holding CPU utilization at cpu percent.",
+      "properties": {
+        "cpu": {
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "engine": {
+          "const": "hpa",
+          "default": "hpa",
+          "type": "string"
+        },
+        "max": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "min": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "min",
+        "max",
+        "cpu"
+      ],
+      "type": "object"
+    },
+    "RolloutValues": {
+      "additionalProperties": false,
+      "description": "A canary rollout: the new revision takes each step's share of the replicas, its check asked throughout.\n\nA failed check, or a deadline passed without the steps done, aborts it: the stable revision keeps serving at its\nfull count and the new one goes to none.",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/CanaryCheck"
+        },
+        "deadline": {
+          "description": "Seconds the rollout may take to progress before it aborts.",
+          "minimum": 60,
+          "type": "integer"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/CanaryStep"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "strategy": {
+          "const": "canary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "strategy",
+        "steps",
+        "deadline",
+        "check"
+      ],
+      "type": "object"
+    },
+    "RoutedService": {
+      "additionalProperties": false,
+      "description": "A Service of another workload that path prefixes of a domain go to, on its port 80, and those prefixes.",
+      "properties": {
+        "paths": {
+          "items": {
+            "$ref": "#/$defs/_Prefix"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "service": {
+          "$ref": "#/$defs/_ServiceName"
+        }
+      },
+      "required": [
+        "service",
+        "paths"
+      ],
+      "type": "object"
+    },
+    "Routes": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/$defs/RoutedService"
+        },
+        "maxItems": 15,
+        "minItems": 1,
+        "type": "array"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/Hostname"
+      },
+      "type": "object"
+    },
+    "RunAsValues": {
+      "additionalProperties": false,
+      "description": "The user and group the container runs as, and its volumes' group.\n\nuid 0, root, runs the pod in a user namespace of its own (hostUsers false), adding back the capabilities listed.",
+      "properties": {
+        "capabilities": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LinuxCapability"
+          },
+          "type": "array"
+        },
+        "gid": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "uid": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "uid",
+        "gid"
+      ],
+      "type": "object"
+    },
+    "SecretFiles": {
+      "additionalProperties": false,
+      "description": "Where a secret's keys arrive as files: a directory, each key a read-only file in it of the key's name.",
+      "properties": {
+        "keys": {
+          "items": {
+            "$ref": "#/$defs/FileKey"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "path": {
+          "$ref": "#/$defs/Directory"
+        }
+      },
+      "required": [
+        "path",
+        "keys"
+      ],
+      "type": "object"
+    },
+    "SecretKey": {
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "type": "string"
+    },
+    "SharedVolume": {
+      "additionalProperties": false,
+      "description": "Reserved, unscheduled: a volume on the rwx StorageClass, shared by every replica.",
+      "properties": {
+        "mountPath": {
+          "$ref": "#/$defs/MountPath"
+        },
+        "name": {
+          "$ref": "#/$defs/Identifier"
+        }
+      },
+      "required": [
+        "name",
+        "mountPath"
+      ],
+      "type": "object"
+    },
+    "SignInValues": {
+      "additionalProperties": false,
+      "description": "A sign-in in front of the workload's domain, its proxy beside the workload: the proxy's image, the people or the groups it admits, and the zone's own ranges its way to the issuer leaves out.",
+      "properties": {
+        "broker": {
+          "$ref": "#/$defs/GatewayPeer"
+        },
+        "emails": {
+          "default": [],
+          "items": {
+            "pattern": "^[^\\s@,`'\\\"]+@[^\\s@,`'\\\"]+$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "groups": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/GroupName"
+          },
+          "type": "array"
+        },
+        "image": {
+          "$ref": "#/$defs/PinnedRef"
+        },
+        "internal": {
+          "items": {
+            "pattern": "^[0-9a-f.:]+/[0-9]+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "image",
+        "internal"
+      ],
+      "type": "object"
+    },
+    "TcpPort": {
+      "maximum": 65535,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "TcpSocket": {
+      "additionalProperties": false,
+      "description": "A TCP probe: the container port that must accept a connection.",
+      "properties": {
+        "port": {
+          "oneOf": [
+            {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/PortName"
+            }
+          ]
+        }
+      },
+      "required": [
+        "port"
+      ],
+      "type": "object"
+    },
+    "Trust": {
+      "additionalProperties": false,
+      "description": "How the container's runtimes find the zone's trust store beyond the PEM file every one gets.\n\njvm points the JVM at the PKCS#12 store through JAVA_TOOL_OPTIONS, which replaces any the image sets itself.",
+      "properties": {
+        "jvm": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "Variable": {
+      "pattern": "^[-._a-zA-Z][-._a-zA-Z0-9]*$",
+      "type": "string"
+    },
+    "Volumes": {
+      "additionalProperties": false,
+      "description": "Reserved, unscheduled: extra volumes, by StorageClass.",
+      "properties": {
+        "rwx": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SharedVolume"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "WorkloadFile": {
+      "additionalProperties": false,
+      "description": "A configuration file the app reads at path, from the file named from in each environment's app folder.\n\ntemplate renders it first over the workload's secret values, a need's key as <SERVICE>_<KEY> and a secret's under\nits own name, and it arrives as a Secret.",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/FileName"
+        },
+        "path": {
+          "$ref": "#/$defs/FilePath"
+        },
+        "template": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "from"
+      ],
+      "type": "object"
+    },
+    "WorkloadSecret": {
+      "additionalProperties": false,
+      "description": "One of the app's own secrets, which the client writes to its secret store: its name, where its keys arrive.",
+      "properties": {
+        "env": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EnvName"
+          },
+          "type": "array"
+        },
+        "files": {
+          "$ref": "#/$defs/SecretFiles"
+        },
+        "name": {
+          "$ref": "#/$defs/Identifier"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "Writable": {
+      "additionalProperties": false,
+      "description": "A directory the container writes over its read-only root, kept as long as the pod.\n\nseed fills it first from the image's own files there, with the image's own cp.",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/Directory"
+        },
+        "seed": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "_LabelKey": {
+      "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*/)?[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$",
+      "type": "string"
+    },
+    "_LabelValue": {
+      "pattern": "^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$",
+      "type": "string"
+    },
+    "_Prefix": {
+      "maxLength": 1024,
+      "pattern": "^(/([A-Za-z0-9_~-][A-Za-z0-9._~-]*|\\.[A-Za-z0-9_~-][A-Za-z0-9._~-]*|\\.\\.[A-Za-z0-9._~-]+))+$",
+      "type": "string"
+    },
+    "_ServiceName": {
+      "pattern": "^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A static site: the web objects, for an image that serves files; routes, routed, gateway, preview as a web's.",
+  "properties": {
+    "archetype": {
+      "const": "static",
+      "type": "string"
+    },
+    "args": {
+      "$ref": "#/$defs/Command"
+    },
+    "client": {
+      "$ref": "#/$defs/Identifier"
+    },
+    "cloudIdentity": {
+      "$ref": "#/$defs/CloudIdentityValues"
+    },
+    "command": {
+      "$ref": "#/$defs/Command"
+    },
+    "domains": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Hostname"
+      },
+      "type": "array"
+    },
+    "egress": {
+      "$ref": "#/$defs/EgressValues"
+    },
+    "env": {
+      "$ref": "#/$defs/Env",
+      "default": {}
+    },
+    "environment": {
+      "$ref": "#/$defs/Identifier"
+    },
+    "extraContainers": {
+      "$ref": "#/$defs/ExtraContainers"
+    },
+    "files": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/WorkloadFile"
+      },
+      "type": "array"
+    },
+    "gateway": {
+      "$ref": "#/$defs/GatewayPeer"
+    },
+    "image": {
+      "$ref": "#/$defs/DigestRef"
+    },
+    "lib-app": {
+      "additionalProperties": false,
+      "description": "Helm's own: the values it coalesces for the lib-app dependency, holding only its global map.",
+      "properties": {
+        "global": {
+          "additionalProperties": false,
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "metrics": {
+      "$ref": "#/$defs/MetricsValues"
+    },
+    "name": {
+      "$ref": "#/$defs/Identifier"
+    },
+    "needs": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Need"
+      },
+      "type": "array"
+    },
+    "pool": {
+      "$ref": "#/$defs/PoolValues"
+    },
+    "port": {
+      "$ref": "#/$defs/ContainerPort"
+    },
+    "preview": {
+      "default": false,
+      "type": "boolean"
+    },
+    "privileged": {
+      "default": false,
+      "type": "boolean"
+    },
+    "probes": {
+      "$ref": "#/$defs/ContainerProbes"
+    },
+    "release": {
+      "$ref": "#/$defs/Release"
+    },
+    "resources": {
+      "$ref": "#/$defs/ContainerResources"
+    },
+    "rightsizing": {
+      "default": false,
+      "type": "boolean"
+    },
+    "rollout": {
+      "$ref": "#/$defs/RolloutValues"
+    },
+    "routed": {
+      "default": false,
+      "type": "boolean"
+    },
+    "routes": {
+      "$ref": "#/$defs/Routes",
+      "default": {}
+    },
+    "runAs": {
+      "$ref": "#/$defs/RunAsValues"
+    },
+    "scaling": {
+      "$ref": "#/$defs/Replicas"
+    },
+    "secrets": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/WorkloadSecret"
+      },
+      "type": "array"
+    },
+    "siblings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Namespace"
+      },
+      "type": "array"
+    },
+    "signIn": {
+      "$ref": "#/$defs/SignInValues"
+    },
+    "trust": {
+      "$ref": "#/$defs/Trust"
+    },
+    "volumes": {
+      "$ref": "#/$defs/ExtraVolumes"
+    },
+    "writable": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Writable"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "archetype",
+    "client",
+    "environment",
+    "name",
+    "image",
+    "port",
+    "probes",
+    "resources",
+    "runAs",
+    "scaling"
+  ],
+  "type": "object"
+}

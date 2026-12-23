@@ -1,0 +1,4 @@
+apiVersion: v2
+name: backup
+description: The backup service's own objects - the offsite location and its credentials, the daily schedule, its volume policy, its heartbeat and its live-conformance probe.
+version: 0.3.0

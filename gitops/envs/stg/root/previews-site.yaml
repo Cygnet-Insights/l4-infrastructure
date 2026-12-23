@@ -1,0 +1,60 @@
+# generated — edit in custom/, not here
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: previews-site
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "13"
+spec:
+  goTemplate: true
+  goTemplateOptions:
+  - "missingkey=error"
+  generators:
+  - git:
+      repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+      revision: previews
+      files:
+      - path: "stg/site/*.yaml"
+  template:
+    metadata:
+      name: "site-pr-{{.pr}}"
+      labels:
+        platform/preview: "true"
+      finalizers:
+      - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: previews
+      destination:
+        server: "https://kubernetes.default.svc"
+        namespace: "l4-stg-pr-{{.pr}}"
+      sources:
+      - repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+        targetRevision: main
+        path: charts/archetypes/static
+        helm:
+          releaseName: site
+          valueFiles:
+          - "$values/gitops/envs/stg/apps/site/preview.yaml"
+          - "$values/custom/gitops/values/site.yaml"
+          - "$values/custom/gitops/envs/stg/values/site.yaml"
+          ignoreMissingValueFiles: true
+          valuesObject:
+            image: "ghcr.io/cygnet-insights/site@{{.digest}}"
+            domains:
+            - "site-pr-{{.pr}}.stg.l4.example.com"
+      - repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+        targetRevision: main
+        ref: values
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 5
+          backoff:
+            duration: "10s"
+            factor: 2
+            maxDuration: "3m"
+        syncOptions:
+        - "ServerSideApply=true"

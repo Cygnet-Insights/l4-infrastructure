@@ -1,0 +1,4 @@
+apiVersion: v2
+name: platform-gateway
+description: Gateway platform in platform-system, its redirect to HTTPS and its sentinel, for any ingress implementation.
+version: 0.3.0

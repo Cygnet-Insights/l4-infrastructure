@@ -1,0 +1,23 @@
+platform:
+  client: ""
+  environment: ""
+  supplyChain:
+    signed: []
+    publicKey: ""
+    allowed: []
+    insecureRegistry: false
+    registry: ""
+  elevated:
+    root: []
+    runners: []
+    privileged: []
+supplyChain:
+  excludedNamespaces: []
+  extraSigned: []
+  extraAllowed: []
+  extraRunners: []
+  publicKey: ""
+  insecureRegistry: false
+floor:
+  validationActions: []
+  excludedNamespaces: []

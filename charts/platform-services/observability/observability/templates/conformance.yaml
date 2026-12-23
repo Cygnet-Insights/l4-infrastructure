@@ -1,0 +1,40 @@
+# Live conformance: read-only probes this cluster's Prometheus records as platform:conformance:probe, 1 passing and 0
+# failing, each naming the requirement or the platform components' check it is the live counterpart of. The
+# data-service checks never run here: their failover, rotation and restore cases would disrupt the client's own data
+# services. The probes are on the telemetry allowlist, so your provider's monitoring reads the week's pass ratio for its
+# weekly report and keeps it as evidence; the backup service records its own probe beside these. The CIS benchmark
+# passes while each of its weekly runs last succeeded within eight days: a run fails on a check it does not skip.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: live-conformance
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: live-conformance
+      rules:
+        - record: platform:conformance:probe
+          expr: clamp_max(count(argocd_app_info) unless on() (argocd_app_info{sync_status!="Synced"} or argocd_app_info{project=~"root|platform", health_status!="Healthy"}), 1) or on() vector(0)
+          labels:
+            probe: applications-synced
+        - record: platform:conformance:probe
+          expr: vector(1) unless on() (kube_persistentvolumeclaim_status_phase{phase!="Bound"} == 1) or on() vector(0)
+          labels:
+            probe: volumes-bound
+        - record: platform:conformance:probe
+          expr: vector(1) unless on() (kube_node_status_condition{condition="Ready", status="true"} == 0) or on() vector(0)
+          labels:
+            probe: nodes-ready
+        - record: platform:conformance:probe
+          expr: clamp_max(count(time() - kube_cronjob_status_last_successful_time{namespace="platform-system", cronjob="gateway-sentinel"} < 600), 1) or on() vector(0)
+          labels:
+            probe: gateway-sentinel
+        - record: platform:conformance:probe
+          expr: vector(1) unless on() (up == 0) or on() vector(0)
+          labels:
+            probe: targets-up
+        - record: platform:conformance:probe
+          expr: clamp_max(count(time() - kube_cronjob_status_last_successful_time{namespace="cis-benchmark"} < 691200) >= on() count(kube_cronjob_info{namespace="cis-benchmark"}), 1) or on() vector(0)
+          labels:
+            probe: cis-benchmark

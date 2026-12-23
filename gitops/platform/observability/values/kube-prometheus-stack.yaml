@@ -1,0 +1,154 @@
+crds:
+  enabled: true
+kubeProxy:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kube-state-metrics:
+  metricLabelsAllowlist:
+    - pods=[app.kubernetes.io/name]
+  rbac:
+    extraRules:
+      - apiGroups: [autoscaling.k8s.io]
+        resources: [verticalpodautoscalers]
+        verbs: [list, watch]
+  customResourceState:
+    enabled: true
+    config:
+      kind: CustomResourceStateMetrics
+      spec:
+        resources:
+          - groupVersionKind: {group: autoscaling.k8s.io, version: v1, kind: VerticalPodAutoscaler}
+            metricNamePrefix: kube
+            labelsFromPath:
+              namespace: [metadata, namespace]
+              verticalpodautoscaler: [metadata, name]
+              target_kind: [spec, targetRef, kind]
+              target_name: [spec, targetRef, name]
+            metrics:
+              - name: verticalpodautoscaler_status_recommendation_containerrecommendations_target
+                help: The requests the recommender would give each container.
+                each:
+                  type: Gauge
+                  gauge:
+                    path: [status, recommendation, containerRecommendations]
+                    labelsFromPath: {container: [containerName]}
+                    valueFrom: [target, cpu]
+                commonLabels: {resource: cpu, unit: core}
+              - name: verticalpodautoscaler_status_recommendation_containerrecommendations_target
+                help: The requests the recommender would give each container.
+                each:
+                  type: Gauge
+                  gauge:
+                    path: [status, recommendation, containerRecommendations]
+                    labelsFromPath: {container: [containerName]}
+                    valueFrom: [target, memory]
+                commonLabels: {resource: memory, unit: byte}
+              - name: verticalpodautoscaler_status_recommendation_containerrecommendations_upperbound
+                help: The most the recommender would give each container.
+                each:
+                  type: Gauge
+                  gauge:
+                    path: [status, recommendation, containerRecommendations]
+                    labelsFromPath: {container: [containerName]}
+                    valueFrom: [upperBound, cpu]
+                commonLabels: {resource: cpu, unit: core}
+              - name: verticalpodautoscaler_status_recommendation_containerrecommendations_upperbound
+                help: The most the recommender would give each container.
+                each:
+                  type: Gauge
+                  gauge:
+                    path: [status, recommendation, containerRecommendations]
+                    labelsFromPath: {container: [containerName]}
+                    valueFrom: [upperBound, memory]
+                commonLabels: {resource: memory, unit: byte}
+prometheusOperator:
+  admissionWebhooks:
+    certManager:
+      enabled: true
+    patch:
+      enabled: false
+grafana:
+  image:
+    tag: 13.4.1-distroless
+    sha: f7c88e29d25c4fa73c4fdce494830fa7141a7ade75d1afcb03df277590eddf4c
+  admin:
+    existingSecret: grafana-admin
+  envFromSecrets:
+    - name: grafana-sign-in
+      optional: true
+  extraConfigmapMounts:
+    - name: platform-trust
+      mountPath: /etc/platform/trust
+      configMap: platform-trust
+      readOnly: true
+      optional: true
+  annotations:
+    secret.reloader.stakater.com/reload: grafana-sign-in
+  persistence:
+    enabled: false
+  testFramework:
+    enabled: false
+  sidecar:
+    datasources:
+      enabled: true
+    dashboards:
+      enabled: true
+prometheus:
+  prometheusSpec:
+    retention: 15d
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: standard
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests: {storage: 20Gi}
+alertmanager:
+  alertmanagerSpec:
+    secrets: [platform-heartbeat]
+  config:
+    route:
+      receiver: "null"
+      group_by: [alertname]
+      routes:
+        - receiver: heartbeat
+          matchers: ['alertname = "Watchdog"']
+          group_wait: 0s
+          group_interval: 1m
+          repeat_interval: 50s
+        - receiver: backup-heartbeat
+          matchers: ['alertname = "BackupFresh"']
+          group_wait: 0s
+          group_interval: 5m
+          repeat_interval: 55m
+        - receiver: gateway-heartbeat
+          matchers: ['alertname = "GatewaySentinelFresh"']
+          group_wait: 0s
+          group_interval: 5m
+          repeat_interval: 55m
+        - receiver: gitops-heartbeat
+          matchers: ['alertname = "GitOpsSynced"']
+          group_wait: 0s
+          group_interval: 5m
+          repeat_interval: 55m
+    receivers:
+      - name: "null"
+      - name: heartbeat
+        webhook_configs:
+          - url_file: /etc/alertmanager/secrets/platform-heartbeat/watchdog
+            send_resolved: false
+      - name: backup-heartbeat
+        webhook_configs:
+          - url_file: /etc/alertmanager/secrets/platform-heartbeat/backup
+            send_resolved: false
+      - name: gateway-heartbeat
+        webhook_configs:
+          - url_file: /etc/alertmanager/secrets/platform-heartbeat/gateway
+            send_resolved: false
+      - name: gitops-heartbeat
+        webhook_configs:
+          - url_file: /etc/alertmanager/secrets/platform-heartbeat/gitops
+            send_resolved: false

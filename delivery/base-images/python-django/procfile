@@ -1,0 +1,29 @@
+#!/bin/sh
+# The python-django preset's launcher: it runs one process of the app's Procfile by name, web when none is given, in
+# place of itself, so the process is the container's own and gets its signals. It reads /app/Procfile, or the file
+# PROCFILE names, and writes nothing, as a read-only root needs. A name the Procfile lacks exits 64, naming the
+# processes it has; a missing Procfile exits 66.
+# Usage: procfile [process]
+set -eu
+file="${PROCFILE:-/app/Procfile}"
+name="${1:-web}"
+if [ "$#" -gt 1 ]; then
+  echo "procfile: one process name at most, not $*" >&2
+  exit 64
+fi
+case "$name" in
+  '' | *[!A-Za-z0-9_-]*)
+    echo "procfile: a process name is letters, digits, - and _, not $name" >&2
+    exit 64
+    ;;
+esac
+if [ ! -r "$file" ]; then
+  echo "procfile: no Procfile at $file" >&2
+  exit 66
+fi
+command="$(sed -n "s/^$name:[[:space:]]*//p" "$file" | head -n 1)"
+if [ -z "$command" ]; then
+  echo "procfile: $file has no process $name; it has $(sed -n 's/^\([A-Za-z0-9_-]*\):.*/\1/p' "$file" | tr '\n' ' ')" >&2
+  exit 64
+fi
+exec sh -c "exec $command"

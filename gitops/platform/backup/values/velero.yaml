@@ -1,0 +1,61 @@
+image:
+  repository: docker.io/velero/velero
+  tag: v1.18.5
+  digest: sha256:cb6211a50cc2e14392399b071ff2346585edf5f93a5039b61a5f3f7f88aab71e
+initContainers:
+  - name: velero-plugin-for-aws
+    image: docker.io/velero/velero-plugin-for-aws:v1.14.5@sha256:10e721576fcdad8b3cf2824015f8bab859d86282bb70f4492be80bec00ff5d84
+    volumeMounts:
+      - mountPath: /target
+        name: plugins
+  - name: velero-plugin-for-microsoft-azure
+    image: docker.io/velero/velero-plugin-for-microsoft-azure:v1.14.5@sha256:60ca3ec972330cac131d13cdbbed4fec72f0adffce356a613524fc2ce5532230
+    volumeMounts:
+      - mountPath: /target
+        name: plugins
+serviceAccount:
+  server:
+    name: velero-server
+deployNodeAgent: true
+snapshotsEnabled: false
+upgradeCRDs: false
+credentials:
+  useSecret: true
+  existingSecret: velero-offsite
+extraVolumes:
+  - name: platform-trust
+    configMap:
+      name: platform-trust
+extraVolumeMounts:
+  - name: platform-trust
+    mountPath: /etc/platform/trust
+    readOnly: true
+configuration:
+  backupStorageLocation: []
+  volumeSnapshotLocation: []
+  defaultVolumesToFsBackup: true
+  extraEnvVars:
+    - name: SSL_CERT_FILE
+      value: /etc/platform/trust/ca.crt
+nodeAgent:
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+    - key: platform/pool
+      operator: Exists
+      effect: NoSchedule
+  extraVolumes:
+    - name: platform-trust
+      configMap:
+        name: platform-trust
+  extraVolumeMounts:
+    - name: platform-trust
+      mountPath: /etc/platform/trust
+      readOnly: true
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    additionalLabels:
+      release: kube-prometheus-stack

@@ -1,0 +1,24 @@
+# The root Application, only once its input is set, after the platform components' checks have passed on the bare
+# zone: an app-of-apps over the environment's root path. Its finalizer cascades a deletion through every child, back to
+# a bare zone.
+{{- with .Values.root }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: root
+  source:
+    repoURL: {{ $.Values.repository.url | quote }}
+    targetRevision: {{ .revision | quote }}
+    path: {{ .path | quote }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+{{- end }}

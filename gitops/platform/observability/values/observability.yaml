@@ -1,0 +1,28 @@
+# The observability service's own objects (charts/platform-services/observability/observability). telemetry.image is
+# the pinned vmagent; telemetry.allow is the allowlist: each entry a series selector the cluster may send to your
+# provider's monitoring, the series it may hold, and why your provider needs it. A change here arrives as a reviewed
+# upgrade, so this repository always shows what leaves your clusters.
+telemetry:
+  image: docker.io/victoriametrics/vmagent:v1.159.0@sha256:0ee1ecd8af77abec18f81a3905ea92f8dca3480bdbc4d85f178bab3ad4ac621e
+  allow:
+    - match: 'ALERTS{alertstate="firing"}'
+      budget: 500
+      why: the firing alerts, which your provider's monitoring routes by support tier and client
+    - match: '{__name__="platform:conformance:probe"}'
+      budget: 20
+      why: live conformance, whose week the weekly report reads and keeps as evidence
+    - match: '{__name__=~"node_total_hourly_cost|pv_hourly_cost|kube_persistentvolume_capacity_bytes"}'
+      budget: 200
+      why: the weekly report's cost snapshot, OpenCost's hourly prices (the volumes' by the GiB) and volume sizes
+    - match: '{__name__="platform:cost:allocation_hourly"}'
+      budget: 200
+      why: each namespace's hourly cost, which the weekly report sums by week and month against your budget
+    - match: '{__name__=~"platform:rightsizing:requests|platform:rightsizing:target"}'
+      budget: 400
+      why: each workload's requests and the recommender's target, which the weekly report and the cost review compare
+    - match: '{__name__="kube_cronjob_status_last_successful_time"}'
+      budget: 200
+      why: the freshness objectives of cron workloads, which the weekly report computes
+    - match: '{__name__="platform:runtime:events"}'
+      budget: 10
+      why: runtime security's events of the last hour by policy, under the regulated profile, which the weekly report counts

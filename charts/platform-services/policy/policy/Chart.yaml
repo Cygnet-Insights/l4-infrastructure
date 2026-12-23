@@ -1,0 +1,4 @@
+apiVersion: v2
+name: policy
+description: The policy service's Kyverno CEL policies - the supply chain's, always enforced, and the security floor.
+version: 0.1.0

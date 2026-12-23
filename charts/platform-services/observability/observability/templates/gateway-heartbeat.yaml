@@ -1,0 +1,21 @@
+# The gateway sentinel's heartbeat: alert GatewaySentinelFresh fires while the gateway component's CronJob
+# gateway-sentinel last succeeded within ten minutes, five of its runs, and Alertmanager sends it about hourly to the
+# environment's gateway check (receiver gateway-heartbeat), so a sentinel that stops running, or fails run after run,
+# stops the pulse and the check pages at its window. It leaves with the sentinel, once a pinned Cilium retries its
+# Gateway API check after an API server restart.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: gateway-heartbeat
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: gateway-heartbeat
+      rules:
+        - alert: GatewaySentinelFresh
+          expr: time() - kube_cronjob_status_last_successful_time{namespace="platform-system", cronjob="gateway-sentinel"} < 600
+          labels:
+            severity: none
+          annotations:
+            summary: The gateway sentinel found Cilium accepting new routes within the last ten minutes.

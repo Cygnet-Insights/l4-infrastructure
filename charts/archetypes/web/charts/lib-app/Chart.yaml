@@ -1,0 +1,5 @@
+apiVersion: v2
+name: lib-app
+description: The one template every workload deploys through; each archetype chart includes it.
+type: library
+version: 0.43.1

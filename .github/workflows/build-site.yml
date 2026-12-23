@@ -1,0 +1,49 @@
+# generated — edit in custom/, not here
+name: build-site
+"on":
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "The commit of github.com/cygnet-insights/l4-source to build"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: build-site
+  cancel-in-progress: false
+jobs:
+  build:
+    uses: "./.github/workflows/build.yml"
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    with:
+      workload: site
+      source: cygnet-insights/l4-source
+      source-name: l4-source
+      ref: "${{ inputs.ref }}"
+      image: ghcr.io/cygnet-insights/site
+      preset: ""
+      dockerfile: Dockerfile
+      scanner: trivy
+      gate: critical
+      severities: CRITICAL
+    secrets:
+      COSIGN_PRIVATE_KEY: "${{ secrets.COSIGN_PRIVATE_KEY }}"
+      COSIGN_PASSWORD: "${{ secrets.COSIGN_PASSWORD }}"
+      DELIVERY_APP_KEY: "${{ secrets.DELIVERY_APP_KEY }}"
+  bump:
+    needs: build
+    uses: "./.github/workflows/bump.yml"
+    permissions:
+      contents: read
+    with:
+      workload: site
+      image: ghcr.io/cygnet-insights/site
+      digest: "${{ needs.build.outputs.digest }}"
+      environments: stg
+      merge: auto
+    secrets:
+      DELIVERY_APP_KEY: "${{ secrets.DELIVERY_APP_KEY }}"

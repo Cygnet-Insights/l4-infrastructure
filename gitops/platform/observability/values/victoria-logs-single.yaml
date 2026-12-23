@@ -1,0 +1,7 @@
+server:
+  persistentVolume:
+    enabled: true
+    storageClassName: standard
+    size: 10Gi
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}

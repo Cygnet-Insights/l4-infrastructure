@@ -1,0 +1,8 @@
+# The benchmark's own namespace, privileged, since kube-bench reads the node's processes from the host's PID namespace
+# and its host paths, which baseline Pod Security forbids.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cis-benchmark
+  labels:
+    pod-security.kubernetes.io/enforce: privileged

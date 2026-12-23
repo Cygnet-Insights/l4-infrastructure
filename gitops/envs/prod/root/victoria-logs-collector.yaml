@@ -1,0 +1,45 @@
+# generated — edit in custom/, not here
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: victoria-logs-collector
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: monitoring
+  sources:
+  - repoURL: "oci://ghcr.io/victoriametrics/helm-charts/victoria-logs-collector"
+    path: "."
+    targetRevision: "sha256:ce1c7a6fadf9090dd658a7fc493509ebd8033017054e2ef9d9a2e75574569856"
+    helm:
+      releaseName: victoria-logs-collector
+      valueFiles:
+      - "$values/gitops/platform/observability/values/victoria-logs-collector.yaml"
+      - "$values/custom/gitops/values/victoria-logs-collector.yaml"
+      - "$values/custom/gitops/envs/prod/values/victoria-logs-collector.yaml"
+      ignoreMissingValueFiles: true
+  - repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+    targetRevision: prod
+    ref: values
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: "10s"
+        factor: 2
+        maxDuration: "3m"
+    syncOptions:
+    - "CreateNamespace=true"
+    - "ServerSideApply=true"
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: privileged

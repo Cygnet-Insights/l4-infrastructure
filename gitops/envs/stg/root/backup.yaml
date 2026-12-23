@@ -1,0 +1,52 @@
+# generated — edit in custom/, not here
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: backup
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "7"
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: velero
+  sources:
+  - repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+    targetRevision: main
+    path: charts/platform-services/backup/backup
+    helm:
+      releaseName: backup
+      valueFiles:
+      - "$values/gitops/platform/backup/values/backup.yaml"
+      - "$values/custom/gitops/values/backup.yaml"
+      - "$values/custom/gitops/envs/stg/values/backup.yaml"
+      ignoreMissingValueFiles: true
+      valuesObject:
+        platform:
+          client: l4
+          environment: stg
+          offsite:
+            bucket: l4-offsite
+            region: us-west-2
+  - repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+    targetRevision: main
+    ref: values
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: "10s"
+        factor: 2
+        maxDuration: "3m"
+    syncOptions:
+    - "CreateNamespace=true"
+    - "ServerSideApply=true"
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: privileged

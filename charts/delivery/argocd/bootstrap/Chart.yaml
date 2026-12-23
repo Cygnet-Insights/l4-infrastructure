@@ -1,0 +1,4 @@
+apiVersion: v2
+name: argocd-bootstrap
+description: Argo CD's projects, the client repository's Secret and the root Application.
+version: 0.1.0

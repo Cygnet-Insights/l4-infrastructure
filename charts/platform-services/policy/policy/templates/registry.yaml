@@ -1,0 +1,93 @@
+# The client's private images: the registry's read credential, which a person writes to the store at
+# {client}/{env}/registry, becomes Secret registry, a docker config, in every namespace an Application labels with its
+# environment, and in Kyverno's own, where the signed images' check reads their signatures with it. Each pod created in
+# those namespaces names it among its pull secrets, so a workload's chart names none, and Argo CD, which manages the
+# pods' owners rather than the pods, sees nothing change. The API server's own admission policy adds the name, to pods
+# alone, with a JSON patch, since an apply configuration may not change a pod's list of pull secrets, and Kyverno's
+# mutating policy fails on the patch. Rendered once the spec builds an image.
+{{- with .Values.platform.supplyChain.registry }}
+{{- $config := `{{ dict "auths" (dict .server (dict "username" .username "password" .password "auth" (printf "%s:%s" .username .password | b64enc))) | toJson }}` }}
+{{- $key := printf "%s/%s/registry" $.Values.platform.client $.Values.platform.environment }}
+apiVersion: external-secrets.io/v1
+kind: ClusterExternalSecret
+metadata:
+  name: platform-registry
+spec:
+  externalSecretName: registry
+  refreshTime: 1m
+  namespaceSelectors:
+    - matchExpressions:
+        - key: platform/environment
+          operator: Exists
+  externalSecretSpec:
+    refreshInterval: 1h
+    secretStoreRef:
+      kind: ClusterSecretStore
+      name: platform
+    target:
+      name: registry
+      template:
+        type: kubernetes.io/dockerconfigjson
+        engineVersion: v2
+        data:
+          .dockerconfigjson: {{ $config | quote }}
+    dataFrom:
+      - extract:
+          key: {{ $key | quote }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: registry
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: platform
+  target:
+    name: registry
+    template:
+      type: kubernetes.io/dockerconfigjson
+      engineVersion: v2
+      data:
+        .dockerconfigjson: {{ $config | quote }}
+  dataFrom:
+    - extract:
+        key: {{ $key | quote }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: platform-registry-pull
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: IfNeeded
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: platform/environment
+          operator: Exists
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: not-named-yet
+      expression: >-
+        !has(object.spec.imagePullSecrets) || !object.spec.imagePullSecrets.exists(secret, secret.name == 'registry')
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          has(object.spec.imagePullSecrets)
+          ? [JSONPatch{op: "add", path: "/spec/imagePullSecrets/-", value: Object.spec.imagePullSecrets{name: "registry"}}]
+          : [JSONPatch{op: "add", path: "/spec/imagePullSecrets", value: [Object.spec.imagePullSecrets{name: "registry"}]}]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: platform-registry-pull
+spec:
+  policyName: platform-registry-pull
+{{- end }}

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: kube-bench
+description: Holds the cluster to its CIS Kubernetes benchmark weekly, with kube-bench, one CronJob for each run.
+type: application
+version: 0.1.0

@@ -1,0 +1,26 @@
+{{- with .Values.platform.elevated.root }}
+# The namespaces of the workloads that run as root: each enforces the baseline profile, which admits root's
+# capabilities, so every pod there must run in a user namespace of its own, where root is an unprivileged user of the
+# node's. Denied in every profile, the namespaces named as platform.yaml renders them.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: user-namespaces
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: {{ toJson . }}
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  validations:
+    - expression: has(object.spec.hostUsers) && object.spec.hostUsers == false
+      message: every pod here runs in a user namespace of its own, hostUsers false
+{{- end }}

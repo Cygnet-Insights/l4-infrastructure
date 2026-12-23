@@ -1,0 +1,51 @@
+# generated — edit in custom/, not here
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: custom-apps
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "13"
+spec:
+  goTemplate: true
+  goTemplateOptions:
+  - "missingkey=error"
+  generators:
+  - git:
+      repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+      revision: prod
+      directories:
+      - path: "custom/gitops/apps/*"
+  template:
+    metadata:
+      name: "custom-{{.path.basename}}"
+      finalizers:
+      - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: custom
+      destination:
+        server: "https://kubernetes.default.svc"
+        namespace: "custom-{{.path.basename}}"
+      source:
+        repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+        targetRevision: prod
+        path: "{{.path.path}}"
+        kustomize: {}
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 5
+          backoff:
+            duration: "10s"
+            factor: 2
+            maxDuration: "3m"
+        syncOptions:
+        - "CreateNamespace=true"
+        - "ServerSideApply=true"
+        - "FailOnSharedResource=true"
+        managedNamespaceMetadata:
+          labels:
+            platform/environment: prod
+            pod-security.kubernetes.io/enforce: restricted

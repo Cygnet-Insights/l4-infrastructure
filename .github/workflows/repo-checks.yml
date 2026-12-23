@@ -1,0 +1,79 @@
+# generated — edit in custom/, not here
+name: repo-checks
+"on":
+  pull_request: {}
+  push:
+    branches:
+    - main
+    - prod
+permissions:
+  contents: read
+concurrency:
+  group: "repo-checks-${{ github.ref }}"
+  cancel-in-progress: true
+jobs:
+  tofu:
+    name: "tofu validate"
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4
+      with:
+        tofu_version: "1.13.13"
+        tofu_wrapper: false
+    - run: "make validate"
+  gitops:
+    name: "apps render clean"
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - name: tools
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/bin"
+        fetch() {
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/$3.tgz" "$1"
+          echo "$2  $RUNNER_TEMP/$3.tgz" | sha256sum -c --quiet
+          tar -xzf "$RUNNER_TEMP/$3.tgz" -C "$RUNNER_TEMP/bin" "$4"
+        }
+        fetch https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.3/kustomize_v5.8.3_linux_amd64.tar.gz cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61 kustomize kustomize
+        fetch https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656 helm linux-amd64/helm
+        fetch https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883 kubeconform kubeconform
+        fetch https://github.com/open-policy-agent/conftest/releases/download/v0.71.1/conftest_0.71.1_Linux_x86_64.tar.gz c3f6b2a753bd56e377a1e51a95ae3e057f926f2e9139f7d5b5dfbbaf810f7985 conftest conftest
+        fetch https://github.com/kyverno/kyverno/releases/download/v1.20.0/kyverno-cli_v1.20.0_linux_x86_64.tar.gz 06b8f3ca7b5626473be8fb4d343ad54ab84e317142766f72420e7d44b80942e2 kyverno kyverno
+        mv "$RUNNER_TEMP/bin/linux-amd64/helm" "$RUNNER_TEMP/bin/helm" 2>/dev/null || true
+        echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+    - name: "render and check"
+      run: "make apps"
+  vendored:
+    name: "generated files untouched"
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - run: "make vendored"
+  secrets:
+    name: "no secrets"
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+    - name: tools
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/bin"
+        fetch() {
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/$3.tgz" "$1"
+          echo "$2  $RUNNER_TEMP/$3.tgz" | sha256sum -c --quiet
+          tar -xzf "$RUNNER_TEMP/$3.tgz" -C "$RUNNER_TEMP/bin" "$4"
+        }
+        fetch https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb gitleaks gitleaks
+        echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+    - run: "make secrets"

@@ -1,0 +1,29 @@
+suite: each workload's requests beside the recommender's target, recorded for the weekly report ([APP-4], [FLT-12])
+templates:
+  - templates/rightsizing.yaml
+tests:
+  - it: records requests and targets by workload, container and resource for the kube-prometheus-stack Prometheus
+    asserts:
+      - equal:
+          path: metadata.labels.release
+          value: kube-prometheus-stack
+      - equal:
+          path: spec.groups[0].rules[0].record
+          value: platform:rightsizing:requests
+      - equal:
+          path: spec.groups[0].rules[1].record
+          value: platform:rightsizing:target
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: ^max by \(namespace, workload, container, resource\) \(
+      - matchRegex:
+          path: spec.groups[0].rules[1].expr
+          pattern: kube_verticalpodautoscaler_status_recommendation_containerrecommendations_target
+  - it: joins kube-state-metrics' series alone, since OpenCost exports a kube_pod_labels of its own
+    asserts:
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: kube_pod_container_resource_requests\{job="kube-state-metrics",
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: kube_pod_labels\{job="kube-state-metrics",

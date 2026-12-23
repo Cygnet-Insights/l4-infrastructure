@@ -1,0 +1,64 @@
+# generated — edit in custom/, not here
+name: preview-app
+"on":
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "The pull request on github.com/cygnet-insights/l4-source"
+        required: true
+        type: string
+      ref:
+        description: "Its head commit, to build"
+        required: true
+        type: string
+      state:
+        description: "open builds and copies it; closed takes its copy away"
+        required: true
+        type: choice
+        options:
+        - open
+        - closed
+permissions:
+  contents: read
+concurrency:
+  group: "preview-app-${{ inputs.pr }}"
+  cancel-in-progress: true
+jobs:
+  build:
+    if: "inputs.state == 'open'"
+    uses: "./.github/workflows/build.yml"
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    with:
+      workload: app
+      source: cygnet-insights/l4-source
+      source-name: l4-source
+      ref: "${{ inputs.ref }}"
+      image: ghcr.io/cygnet-insights/app
+      preset: python-django
+      dockerfile: app.Dockerfile
+      scanner: trivy
+      gate: critical
+      severities: CRITICAL
+    secrets:
+      COSIGN_PRIVATE_KEY: "${{ secrets.COSIGN_PRIVATE_KEY }}"
+      COSIGN_PASSWORD: "${{ secrets.COSIGN_PASSWORD }}"
+      DELIVERY_APP_KEY: "${{ secrets.DELIVERY_APP_KEY }}"
+  copy:
+    needs: build
+    if: "${{ always() && (inputs.state == 'closed' || needs.build.result == 'success') }}"
+    uses: "./.github/workflows/preview.yml"
+    permissions:
+      contents: read
+    with:
+      workload: app
+      pr: "${{ inputs.pr }}"
+      state: "${{ inputs.state }}"
+      source: github.com/cygnet-insights/l4-source
+      ref: "${{ inputs.ref }}"
+      digest: "${{ needs.build.outputs.digest }}"
+      environments: stg
+    secrets:
+      DELIVERY_APP_KEY: "${{ secrets.DELIVERY_APP_KEY }}"

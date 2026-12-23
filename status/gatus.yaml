@@ -1,0 +1,45 @@
+# generated — edit in custom/, not here
+ui:
+  title: "l4 status"
+  header: l4
+endpoints:
+- name: app
+  group: prod
+  url: "https://app.l4.example.com/healthz"
+  interval: "1m"
+  conditions:
+  - "[STATUS] == 200"
+  - "[CERTIFICATE_EXPIRATION] > 168h"
+  extra-labels:
+    env: prod
+    workload: app
+- name: site
+  group: prod
+  url: "https://site.l4.example.com/"
+  interval: "1m"
+  conditions:
+  - "[STATUS] == 200"
+  - "[CERTIFICATE_EXPIRATION] > 168h"
+  extra-labels:
+    env: prod
+    workload: site
+- name: app
+  group: stg
+  url: "https://app.stg.l4.example.com/healthz"
+  interval: "1m"
+  conditions:
+  - "[STATUS] == 200"
+  - "[CERTIFICATE_EXPIRATION] > 168h"
+  extra-labels:
+    env: stg
+    workload: app
+- name: site
+  group: stg
+  url: "https://site.stg.l4.example.com/"
+  interval: "1m"
+  conditions:
+  - "[STATUS] == 200"
+  - "[CERTIFICATE_EXPIRATION] > 168h"
+  extra-labels:
+    env: stg
+    workload: site

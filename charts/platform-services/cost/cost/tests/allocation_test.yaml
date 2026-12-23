@@ -1,0 +1,15 @@
+suite: each namespace's hourly cost, recorded for the weekly report ([FLT-4])
+templates:
+  - templates/allocation.yaml
+tests:
+  - it: records the allocation by namespace for the kube-prometheus-stack Prometheus to load
+    asserts:
+      - equal:
+          path: metadata.labels.release
+          value: kube-prometheus-stack
+      - equal:
+          path: spec.groups[0].rules[0].record
+          value: platform:cost:allocation_hourly
+      - matchRegex:
+          path: spec.groups[0].rules[0].expr
+          pattern: ^sum by \(namespace\) \(

@@ -1,0 +1,12 @@
+# The L4 fixture client's own workflow (spec §13.4, L4-UP): make conformance-l4 adds it to the repository as a client
+# would, and an upgrade must leave it as the client wrote it. It runs by hand alone, so it costs the run no minutes.
+name: custom-l4
+"on":
+  workflow_dispatch: {}
+permissions: {}
+jobs:
+  own:
+    name: "the client's own job"
+    runs-on: ubuntu-24.04
+    steps:
+    - run: echo "the client's own job ran"

@@ -1,0 +1,18 @@
+# generated — edit in custom/, not here
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- kube-prometheus-stack.yaml
+- victoria-logs-single.yaml
+- victoria-logs-collector.yaml
+- observability.yaml
+- kyverno.yaml
+- policy.yaml
+- velero.yaml
+- backup.yaml
+- opencost.yaml
+- cost.yaml
+- vpa.yaml
+- site.yaml
+- app.yaml
+- custom-apps.yaml

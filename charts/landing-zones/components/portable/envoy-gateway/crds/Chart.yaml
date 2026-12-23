@@ -1,0 +1,8 @@
+apiVersion: v2
+name: envoy-gateway-crds
+description: Envoy Gateway's own CRDs, vendored by scripts/modules/envoy-gateway-crds.sh.
+version: 1.10.1
+appVersion: "1.10.1"
+dependencies:
+  - name: definitions
+    version: 1.10.1

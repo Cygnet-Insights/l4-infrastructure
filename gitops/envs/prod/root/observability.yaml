@@ -1,0 +1,50 @@
+# generated — edit in custom/, not here
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: observability
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: monitoring
+  sources:
+  - repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+    targetRevision: prod
+    path: charts/platform-services/observability/observability
+    helm:
+      releaseName: observability
+      valueFiles:
+      - "$values/gitops/platform/observability/values/observability.yaml"
+      - "$values/custom/gitops/values/observability.yaml"
+      - "$values/custom/gitops/envs/prod/values/observability.yaml"
+      ignoreMissingValueFiles: true
+      valuesObject:
+        platform:
+          client: l4
+          environment: prod
+          slaTier: business-hours
+  - repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+    targetRevision: prod
+    ref: values
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: "10s"
+        factor: 2
+        maxDuration: "3m"
+    syncOptions:
+    - "CreateNamespace=true"
+    - "ServerSideApply=true"
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: privileged

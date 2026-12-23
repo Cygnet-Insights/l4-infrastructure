@@ -1,0 +1,112 @@
+# generated — edit in custom/, not here
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: policy
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: kyverno
+  sources:
+  - repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+    targetRevision: main
+    path: charts/platform-services/policy/policy
+    helm:
+      releaseName: policy
+      valueFiles:
+      - "$values/gitops/platform/policy/values/policy.yaml"
+      - "$values/custom/gitops/values/policy.yaml"
+      - "$values/custom/gitops/envs/stg/values/policy.yaml"
+      ignoreMissingValueFiles: true
+      valuesObject:
+        platform:
+          client: l4
+          environment: stg
+          supplyChain:
+            signed:
+            - "ghcr.io/cygnet-insights/*"
+            publicKey: |-
+              -----BEGIN PUBLIC KEY-----
+              MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEukBF480/cNMZc4UXYnhotNMwp42v
+              qw70okF0Z7WJ6qJp+YdckEqp902yDWqgBqak8FWjc7ExyNUHBgdqw7vGTw==
+              -----END PUBLIC KEY-----
+            allowed:
+            - docker.io/aquasec/kube-bench
+            - docker.io/curlimages/curl
+            - docker.io/envoyproxy/envoy
+            - docker.io/envoyproxy/gateway
+            - docker.io/grafana/grafana
+            - docker.io/library/busybox
+            - docker.io/library/redis
+            - docker.io/velero/velero
+            - docker.io/velero/velero-plugin-for-aws
+            - docker.io/velero/velero-plugin-for-microsoft-azure
+            - docker.io/victoriametrics/victoria-logs
+            - docker.io/victoriametrics/vlagent
+            - docker.io/victoriametrics/vmagent
+            - ecr-public.aws.com/docker/library/redis
+            - ghcr.io/dexidp/dex
+            - ghcr.io/external-secrets/external-secrets
+            - ghcr.io/kedacore/keda
+            - ghcr.io/kedacore/keda-admission-webhooks
+            - ghcr.io/kedacore/keda-metrics-apiserver
+            - ghcr.io/kyverno/readiness-checker
+            - ghcr.io/opencost/opencost
+            - ghcr.io/opencost/opencost-ui
+            - ghcr.io/stakater/reloader
+            - public.ecr.aws/aws-cli/aws-cli
+            - public.ecr.aws/eks/aws-load-balancer-controller
+            - quay.io/argoproj/argocd
+            - quay.io/cilium/hubble-export-stdout
+            - quay.io/cilium/tetragon
+            - quay.io/cilium/tetragon-operator
+            - quay.io/jetstack/cert-manager-acmesolver
+            - quay.io/jetstack/cert-manager-cainjector
+            - quay.io/jetstack/cert-manager-controller
+            - quay.io/jetstack/cert-manager-startupapicheck
+            - quay.io/jetstack/cert-manager-webhook
+            - quay.io/jetstack/trust-manager
+            - quay.io/jetstack/trust-pkg-debian-trixie
+            - quay.io/kiwigrid/k8s-sidecar
+            - quay.io/prometheus-operator/prometheus-config-reloader
+            - quay.io/prometheus-operator/prometheus-operator
+            - quay.io/prometheus/alertmanager
+            - quay.io/prometheus/node-exporter
+            - quay.io/prometheus/prometheus
+            - quay.io/thanos/thanos
+            - reg.kyverno.io/kyverno/background-controller
+            - reg.kyverno.io/kyverno/cleanup-controller
+            - reg.kyverno.io/kyverno/kyverno
+            - reg.kyverno.io/kyverno/kyverno-cli
+            - reg.kyverno.io/kyverno/kyvernopre
+            - reg.kyverno.io/kyverno/reports-controller
+            - registry.k8s.io/autoscaling/vpa-recommender
+            - registry.k8s.io/external-dns/external-dns
+            - registry.k8s.io/kube-state-metrics/kube-state-metrics
+            - registry.k8s.io/metrics-server/metrics-server
+            registry: ghcr.io
+  - repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+    targetRevision: main
+    ref: values
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: "10s"
+        factor: 2
+        maxDuration: "3m"
+    syncOptions:
+    - "CreateNamespace=true"
+    - "ServerSideApply=true"
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: baseline

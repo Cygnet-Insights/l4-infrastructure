@@ -1,0 +1,47 @@
+# The canonical StorageClasses: standard, the cluster's default, at gp3's baseline, and fast, with IOPS and throughput
+# provisioned above it; both encrypted, expandable, and bound where the pod is scheduled, so a volume is made in its
+# node's availability zone; and rwx, an access point per claim on the zone's EFS file system, which every node mounts,
+# its owner forced on every file so a pod of any user writes, the claim's size a placeholder EFS does not hold it to.
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: standard
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  encrypted: "true"
+  csi.storage.k8s.io/fstype: ext4
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: fast
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  iops: "6000"
+  throughput: "500"
+  encrypted: "true"
+  csi.storage.k8s.io/fstype: ext4
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: rwx
+provisioner: efs.csi.aws.com
+parameters:
+  provisioningMode: efs-ap
+  fileSystemId: {{ required "rwx.fileSystemId" .Values.rwx.fileSystemId | quote }}
+  directoryPerms: "700"
+  basePath: /claims
+reclaimPolicy: Delete
+volumeBindingMode: Immediate

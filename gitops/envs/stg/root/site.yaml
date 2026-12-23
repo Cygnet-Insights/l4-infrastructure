@@ -1,0 +1,46 @@
+# generated — edit in custom/, not here
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: site
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "11"
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: workloads
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: l4-stg
+  source:
+    repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+    targetRevision: main
+    path: gitops/envs/stg/apps/site
+  ignoreDifferences:
+  - group: apps
+    kind: Deployment
+    jsonPointers:
+    - "/spec/template/metadata/annotations/reloader.stakater.com~1last-reloaded-from"
+  - group: apps
+    kind: StatefulSet
+    jsonPointers:
+    - "/spec/template/metadata/annotations/reloader.stakater.com~1last-reloaded-from"
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: "10s"
+        factor: 2
+        maxDuration: "3m"
+    syncOptions:
+    - "CreateNamespace=true"
+    - "ServerSideApply=true"
+    - "RespectIgnoreDifferences=true"
+    managedNamespaceMetadata:
+      labels:
+        platform/environment: stg
+        pod-security.kubernetes.io/enforce: restricted

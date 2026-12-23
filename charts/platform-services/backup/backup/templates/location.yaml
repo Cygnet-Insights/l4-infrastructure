@@ -1,0 +1,77 @@
+# Where backups go: the zone's offsite store, each environment under its own prefix, by the store's kind.
+# An S3 store: its access key read from the store at {client}/{env}/offsite (the objectstore shape the zone publishes)
+# into the credentials file Velero's S3 plugin reads; its endpoint verified against the zone trust bundle, or none,
+# where the provider's own S3 in the region serves, so no provider host is written here.
+# Azure Blob storage: a container of the storage account holding the state, which Velero's Azure plugin reaches as the
+# identity the zone binds to Velero's ServiceAccount, signing in through Entra ID rather than with the account's key
+# (useAAD), and by the account's name alone, so it never asks the account's management API for its endpoint. Its
+# credentials file holds nothing secret: which of Azure's clouds the account is in.
+{{- $offsite := .Values.platform.offsite }}
+{{- if eq $offsite.kind "azureblob" }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: velero-offsite
+type: Opaque
+stringData:
+  cloud: |
+    AZURE_CLOUD_NAME=AzurePublicCloud
+---
+apiVersion: velero.io/v1
+kind: BackupStorageLocation
+metadata:
+  name: default
+spec:
+  provider: azure
+  default: true
+  objectStorage:
+    bucket: {{ $offsite.container | quote }}
+    prefix: {{ printf "%s/%s/velero" .Values.platform.client .Values.platform.environment | quote }}
+  credential:
+    name: velero-offsite
+    key: cloud
+  config:
+    storageAccount: {{ $offsite.account | quote }}
+    useAAD: "true"
+{{- else }}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: velero-offsite
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: platform
+  target:
+    name: velero-offsite
+    template:
+      data:
+        cloud: |
+          [default]
+          aws_access_key_id={{ "{{ .access_key }}" }}
+          aws_secret_access_key={{ "{{ .secret_key }}" }}
+  dataFrom:
+    - extract:
+        key: {{ printf "%s/%s/offsite" .Values.platform.client .Values.platform.environment | quote }}
+---
+apiVersion: velero.io/v1
+kind: BackupStorageLocation
+metadata:
+  name: default
+spec:
+  provider: aws
+  default: true
+  objectStorage:
+    bucket: {{ $offsite.bucket | quote }}
+    prefix: {{ printf "%s/%s/velero" .Values.platform.client .Values.platform.environment | quote }}
+  credential:
+    name: velero-offsite
+    key: cloud
+  config:
+    region: {{ $offsite.region | quote }}
+    {{- with $offsite.endpoint }}
+    s3ForcePathStyle: "true"
+    s3Url: {{ . | quote }}
+    {{- end }}
+{{- end }}

@@ -1,0 +1,50 @@
+# The security floor: what every workload outside the platform's own namespaces keeps — no privilege escalation, no
+# privileged container, no host path, a read-only root filesystem and a memory limit, which lib-app always sets. The
+# standard profile audits and warns; regulated denies. Platform namespaces are excluded by name. In the privileged
+# workload's namespace alone, its pod of RuntimeClass sandbox, a virtual machine of its own, may run privileged and
+# escalate inside it, as platform.yaml asks.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: security-floor
+spec:
+  validationActions: {{ toJson .Values.floor.validationActions }}
+  failurePolicy: Ignore
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: {{ toJson .Values.floor.excludedNamespaces }}
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: containers
+      expression: >-
+        (has(object.spec.initContainers) ? object.spec.initContainers : []) + object.spec.containers
+    - name: sandboxed
+      expression: >-
+        request.namespace in {{ toJson .Values.platform.elevated.privileged }}
+        && has(object.spec.runtimeClassName) && object.spec.runtimeClassName == 'sandbox'
+  validations:
+    - expression: >-
+        variables.sandboxed || variables.containers.all(c, has(c.securityContext)
+        && has(c.securityContext.allowPrivilegeEscalation) && c.securityContext.allowPrivilegeEscalation == false)
+      message: every container sets allowPrivilegeEscalation false
+    - expression: >-
+        variables.sandboxed || variables.containers.all(c, !has(c.securityContext) || !has(c.securityContext.privileged)
+        || c.securityContext.privileged == false)
+      message: no container is privileged
+    - expression: >-
+        !has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.hostPath))
+      message: no volume is a host path
+    - expression: >-
+        variables.containers.all(c, has(c.securityContext) && has(c.securityContext.readOnlyRootFilesystem)
+        && c.securityContext.readOnlyRootFilesystem == true)
+      message: every container has a read-only root filesystem
+    - expression: >-
+        variables.containers.all(c, has(c.resources) && has(c.resources.limits) && 'memory' in c.resources.limits)
+      message: every container sets a memory limit

@@ -1,0 +1,113 @@
+# The supply chain's admission half, denied in every profile: a pod's every image comes from the client's signed path,
+# verified against the client's cosign key, or from an allowed repository (the platform's own and the client's BYO
+# ones), matched exactly, or under a path ending /*, or, in a runner's namespace alone, from the repositories that
+# runner lists, which the nodes admit unsigned too. An image named without a registry is Docker Hub's. The nodes' image
+# verification is the first gate, which never opens; Kyverno is the second, covering images a node already holds, and
+# fails open on a graceful shutdown. The client's values overlay may add signed paths and allowed repositories, and set
+# the key, and give a runner's namespace its repositories, beside what is rendered from platform.yaml. Kyverno reads a
+# private image's signature with the registry's credential, Secret registry in its own namespace (registry.yaml).
+{{- $signed := concat .Values.platform.supplyChain.signed .Values.supplyChain.extraSigned }}
+{{- $allowed := concat .Values.platform.supplyChain.allowed .Values.supplyChain.extraAllowed }}
+{{- $key := .Values.supplyChain.publicKey | default .Values.platform.supplyChain.publicKey }}
+{{- $insecure := or .Values.platform.supplyChain.insecureRegistry .Values.supplyChain.insecureRegistry }}
+{{- $prefixes := list }}
+{{- $repositories := list }}
+{{- range concat $signed $allowed }}
+{{- if hasSuffix "/*" . }}
+{{- $prefixes = append $prefixes (trimSuffix "*" .) }}
+{{- else }}
+{{- $repositories = append $repositories . }}
+{{- end }}
+{{- end }}
+{{- $runners := dict }}
+{{- range concat .Values.platform.elevated.runners .Values.supplyChain.extraRunners }}
+{{- $listed := list }}
+{{- range .images }}
+{{- $listed = append $listed (trimSuffix "*" .) }}
+{{- end }}
+{{- $_ := set $runners .namespace $listed }}
+{{- end }}
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: supply-chain-allowed
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: {{ toJson .Values.supplyChain.excludedNamespaces }}
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: images
+      expression: >-
+        ((has(object.spec.initContainers) ? object.spec.initContainers : []) + object.spec.containers).map(c,
+        !c.image.contains('/') ? 'docker.io/library/' + c.image
+        : (c.image.split('/')[0].contains('.') || c.image.split('/')[0].contains(':')) ? c.image
+        : 'docker.io/' + c.image)
+    - name: prefixes
+      expression: {{ toJson $prefixes | quote }}
+    - name: repositories
+      expression: {{ toJson $repositories | quote }}
+    - name: runners
+      expression: {{ toJson $runners | quote }}
+    - name: listed
+      expression: >-
+        request.namespace in variables.runners ? variables.runners[request.namespace] : []
+  validations:
+    - expression: >-
+        variables.images.all(image, variables.prefixes.exists(prefix, image.startsWith(prefix))
+        || variables.repositories.exists(repository, image.startsWith(repository + ':') || image.startsWith(repository + '@'))
+        || variables.listed.exists(entry, entry.endsWith('/') ? image.startsWith(entry)
+        : image.startsWith(entry + ':') || image.startsWith(entry + '@')))
+      message: the image's repository is neither the client's signed path nor on the allowlist, nor a runner's here
+{{- with $signed }}
+---
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: supply-chain-signed
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: {{ toJson $.Values.supplyChain.excludedNamespaces }}
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    {{- range . }}
+    - glob: {{ . | quote }}
+    {{- end }}
+  credentials:
+    allowInsecureRegistry: {{ $insecure }}
+    {{- with $.Values.platform.supplyChain.registry }}
+    secrets: [registry]
+    {{- end }}
+  validationConfigurations:
+    mutateDigest: false
+  attestors:
+    - name: client
+      cosign:
+        key:
+          data: {{ $key | quote }}
+        ctlog:
+          insecureIgnoreTlog: true
+          insecureIgnoreSCT: true
+  validations:
+    - expression: images.containers.map(image, verifyImageSignatures(image, [attestors.client])).all(e, e > 0)
+      message: the image is not signed with the client's cosign key
+{{- end }}

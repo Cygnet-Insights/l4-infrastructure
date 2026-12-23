@@ -1,0 +1,42 @@
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile: {type: RuntimeDefault}
+opencost:
+  prometheus:
+    internal:
+      enabled: true
+      serviceName: kube-prometheus-stack-prometheus
+      namespaceName: monitoring
+      port: 9090
+  customPricing:
+    enabled: true
+    provider: custom
+    costModel:
+      description: Hetzner Cloud, indicative EUR prices per hour; set them from the price list the client pays
+      CPU: "0.0040"
+      spotCPU: "0.0040"
+      RAM: "0.0020"
+      spotRAM: "0.0020"
+      GPU: "0"
+      storage: "0.00006"
+      zoneNetworkEgress: "0"
+      regionNetworkEgress: "0"
+      internetNetworkEgress: "0.0010"
+  metrics:
+    serviceMonitor:
+      enabled: true
+      additionalLabels:
+        release: kube-prometheus-stack
+  exporter:
+    resources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {memory: 256Mi}
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities: {drop: [ALL]}
+  ui:
+    enabled: true
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities: {drop: [ALL]}

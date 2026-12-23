@@ -1,0 +1,8 @@
+apiVersion: v2
+name: web
+description: A web workload, a Deployment behind a Service and public through an HTTPRoute per domain
+type: application
+version: 0.43.1
+dependencies:
+  - name: lib-app
+    version: 0.43.1

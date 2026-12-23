@@ -1,0 +1,85 @@
+# generated — edit in custom/, not here
+name: bump
+"on":
+  workflow_call:
+    inputs:
+      workload:
+        type: string
+        required: true
+      image:
+        type: string
+        required: true
+      digest:
+        type: string
+        required: true
+      environments:
+        type: string
+        required: true
+      merge:
+        type: string
+        required: true
+    secrets:
+      DELIVERY_APP_KEY:
+        required: true
+permissions:
+  contents: read
+jobs:
+  bump:
+    name: "open the bump"
+    runs-on: ubuntu-24.04
+    steps:
+    - name: "delivery app token"
+      id: app
+      uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+      with:
+        app-id: "${{ vars.DELIVERY_APP_ID }}"
+        private-key: "${{ secrets.DELIVERY_APP_KEY }}"
+        permission-contents: write
+        permission-pull-requests: write
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - name: "write the digest and open the pull request"
+      env:
+        GH_TOKEN: "${{ steps.app.outputs.token }}"
+        WORKLOAD: "${{ inputs.workload }}"
+        REFERENCE: "${{ inputs.image }}@${{ inputs.digest }}"
+        ENVIRONMENTS: "${{ inputs.environments }}"
+        MERGE: "${{ inputs.merge }}"
+      run: |
+        set -euo pipefail
+        branch="bump/$WORKLOAD"
+        title="Bump $WORKLOAD to ${REFERENCE##*@}"
+        body="Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID built, scanned and signed $REFERENCE; this runs it in $ENVIRONMENTS. A later build of $WORKLOAD replaces it while it is open."
+        gh auth setup-git
+        git config user.name "delivery"
+        git config user.email "delivery@users.noreply.github.com"
+        for attempt in 1 2 3; do
+          git fetch --quiet origin main
+          git switch --quiet --force-create "$branch" FETCH_HEAD
+          seeds=()
+          for env in $ENVIRONMENTS; do
+            seed="gitops/envs/$env/apps/$WORKLOAD/image.yaml"
+            REFERENCE="$REFERENCE" yq -i '.image = strenv(REFERENCE)' "$seed"
+            git add "$seed"
+            seeds+=("$seed")
+          done
+          git commit --quiet -m "$title"
+          git push --quiet --force origin "$branch"
+          open="$(gh pr list --head "$branch" --base main --state open --json number --jq '.[0].number // ""')"
+          if [[ -n "$open" ]]; then
+            gh pr edit "$open" --title "$title" --body "$body"
+          else
+            gh pr create --base main --head "$branch" --title "$title" --body "$body"
+          fi
+          if [[ "$MERGE" == auto ]]; then
+            gh pr merge --auto --squash "$branch" || echo "auto-merge is off in this repository: merge the bump by hand"
+          fi
+          git fetch --quiet origin main
+          if git diff --quiet HEAD~1 FETCH_HEAD -- "${seeds[@]}"; then
+            exit 0
+          fi
+          echo "main's seed for $WORKLOAD moved while bump $attempt was pushed; bumping again from it"
+        done
+        echo "::error::main's seed for $WORKLOAD kept moving: merge $branch by hand"
+        exit 1

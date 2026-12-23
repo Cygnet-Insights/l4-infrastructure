@@ -1,0 +1,155 @@
+# The Gateway's sentinel: an ingress controller can come back from an API server restart with its Gateway API
+# controller off for good while it holds the leader lease, as Cilium's operator does, so routes already programmed keep
+# serving and a new one is never accepted. Every two minutes the sentinel changes the path of HTTPRoute
+# gateway-sentinel, a canary on the http listener that redirects like https-redirect, and waits a minute for the
+# controller to accept the new generation; when it does not, it restarts the Deployment the implementation names and
+# fails, so its Job's failure raises the platform's alert. It talks to the API with curl and its ServiceAccount's
+# token, and may change that route and that Deployment alone.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: gateway-sentinel
+  namespace: platform-system
+spec:
+  parentRefs:
+    - name: platform
+      sectionName: http
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /.well-known/gateway-sentinel/a
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gateway-sentinel
+  namespace: platform-system
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gateway-sentinel
+  namespace: platform-system
+rules:
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes]
+    resourceNames: [gateway-sentinel]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gateway-sentinel
+  namespace: platform-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gateway-sentinel
+subjects:
+  - kind: ServiceAccount
+    name: gateway-sentinel
+    namespace: platform-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gateway-sentinel
+  namespace: {{ .Values.controller.namespace | quote }}
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [{{ .Values.controller.deployment | quote }}]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gateway-sentinel
+  namespace: {{ .Values.controller.namespace | quote }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gateway-sentinel
+subjects:
+  - kind: ServiceAccount
+    name: gateway-sentinel
+    namespace: platform-system
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: gateway-sentinel
+  namespace: platform-system
+spec:
+  schedule: {{ .Values.sentinel.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 180
+      template:
+        spec:
+          serviceAccountName: gateway-sentinel
+          automountServiceAccountToken: true
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: sentinel
+              image: {{ .Values.sentinel.image | quote }}
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  api=https://kubernetes.default.svc
+                  account=/var/run/secrets/kubernetes.io/serviceaccount
+                  route="$api/apis/gateway.networking.k8s.io/v1/namespaces/platform-system/httproutes/gateway-sentinel?pretty=false"
+                  call() { curl -fsS --max-time 10 --cacert "$account/ca.crt" -H "Authorization: Bearer $(cat "$account/token")" "$@"; }
+                  field() { printf '%s' "$1" | grep -o "\"$2\":[0-9]*" | cut -d: -f2 | sort -u; }
+                  current="$(call "$route")"
+                  next=/.well-known/gateway-sentinel/a
+                  case "$current" in *'"value":"/.well-known/gateway-sentinel/a"'*) next=/.well-known/gateway-sentinel/b ;; esac
+                  patched="$(call -X PATCH -H 'Content-Type: application/json-patch+json' \
+                    -d "[{\"op\":\"replace\",\"path\":\"/spec/rules/0/matches/0/path/value\",\"value\":\"$next\"}]" "$route")"
+                  generation="$(field "$patched" generation)"
+                  case "$generation" in ''|*[!0-9]*) echo "gateway-sentinel: the route's generation is unreadable: '$generation'" >&2; exit 1 ;; esac
+                  attempt=0
+                  while [ "$attempt" -lt 12 ]; do
+                    observed="$(call "$route")"
+                    if [ "$(field "$observed" observedGeneration)" = "$generation" ]; then
+                      echo "gateway-sentinel: the controller accepted generation $generation of the canary route ($next)"
+                      exit 0
+                    fi
+                    attempt=$((attempt + 1))
+                    sleep 5
+                  done
+                  echo "gateway-sentinel: the controller did not accept generation $generation within a minute; restarting {{ .Values.controller.namespace }}/{{ .Values.controller.deployment }}" >&2
+                  call -X PATCH -H 'Content-Type: application/strategic-merge-patch+json' \
+                    -d "{\"spec\":{\"template\":{\"metadata\":{\"annotations\":{\"kubectl.kubernetes.io/restartedAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}}}}}" \
+                    "$api/apis/apps/v1/namespaces/{{ .Values.controller.namespace }}/deployments/{{ .Values.controller.deployment }}" >/dev/null
+                  exit 1
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  memory: 32Mi

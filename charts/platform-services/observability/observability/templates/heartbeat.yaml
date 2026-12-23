@@ -1,0 +1,19 @@
+# The heartbeats' ping URLs: the environment's checks on the dead-man's switch, which a person writes to
+# the store at {client}/{env}/heartbeat, property watchdog for the cluster's, backup for the backup's, gateway for the
+# gateway sentinel's and gitops for Argo CD's;
+# Alertmanager reads each from a file of the Secret this becomes, so no URL is in Git, in values or in its
+# configuration.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: platform-heartbeat
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: platform
+  target:
+    name: platform-heartbeat
+  dataFrom:
+    - extract:
+        key: {{ printf "%s/%s/heartbeat" .Values.platform.client .Values.platform.environment | quote }}
