@@ -39,7 +39,7 @@ jobs:
       image: ghcr.io/cygnet-insights/app
       preset: python-django
       dockerfile: app.Dockerfile
-      scanner: trivy
+      scanner: grype
       gate: critical
       severities: CRITICAL
     secrets:
