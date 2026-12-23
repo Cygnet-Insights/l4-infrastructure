@@ -4,4 +4,4 @@
 # through a pull request; until its first run the digest is zero, and an app build stops, naming that workflow.
 python-django:
   image: ghcr.io/cygnet-insights/base/python-django
-  digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  digest: sha256:1de1f221df1a61830325056ad628d27ec24f41ca82e1ddf34b57ca5a4f0a2517
