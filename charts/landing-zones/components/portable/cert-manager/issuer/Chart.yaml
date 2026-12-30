@@ -1,0 +1,4 @@
+apiVersion: v2
+name: platform-issuer
+description: ClusterIssuer platform (ACME over DNS-01) and the certificate behind Gateway platform.
+version: 0.1.0

@@ -1,0 +1,16 @@
+platform:
+  client: ""
+  environment: ""
+  offsite:
+    kind: ""
+    endpoint: ""
+    bucket: ""
+    region: ""
+    account: ""
+    container: ""
+schedule:
+  cron: ""
+  ttl: ""
+  excludedNamespaces: []
+heartbeat:
+  fresh: ""

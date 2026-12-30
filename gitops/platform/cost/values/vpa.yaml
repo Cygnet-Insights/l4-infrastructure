@@ -1,0 +1,26 @@
+# The Vertical Pod Autoscaler's recommender alone: each workload's VerticalPodAutoscaler, in Off mode, holds the
+# requests the recommender would give it, which the weekly report's rightsizing reads; with no updater and no admission
+# controller, nothing it recommends is ever applied, and no certgen Job runs. One replica, so no disruption budget
+# holds a node's drain.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  seccompProfile: {type: RuntimeDefault}
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}
+recommender:
+  image:
+    repository: registry.k8s.io/autoscaling/vpa-recommender
+    tag: 1.8.1@sha256:edf874b830984d1df9d60f839874eba42de3465051922b929754edc42ea0f69b
+  replicas: 1
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 512Mi}
+  podDisruptionBudget:
+    enabled: false
+updater:
+  enabled: false
+admissionController:
+  enabled: false

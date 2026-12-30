@@ -1,0 +1,4 @@
+apiVersion: v2
+name: envoy-gateway-edge
+description: The client address Gateway platform's proxies trust when an edge forwards every request.
+version: 0.1.0

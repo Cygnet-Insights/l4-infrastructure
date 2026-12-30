@@ -1,0 +1,13 @@
+# The platform's version this environment's two OpenTofu roots were last applied at: the platform root installs it
+# last of all, with the version the cluster root's state records beside its own. The cluster's live checks compare
+# both with the version Argo CD runs, so a release counts as running here only once both roots are applied with it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-applied
+  labels:
+    platform.applied/cluster: {{ .Values.cluster | quote }}
+    platform.applied/platform: {{ .Values.platform | quote }}
+data:
+  cluster: {{ .Values.cluster | quote }}
+  platform: {{ .Values.platform | quote }}

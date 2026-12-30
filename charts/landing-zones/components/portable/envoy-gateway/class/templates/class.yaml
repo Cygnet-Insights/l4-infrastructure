@@ -1,0 +1,58 @@
+# The class Gateway platform names, and the proxies it runs as: two Envoy replicas at the pinned image, kept one at a
+# time through a disruption, behind a LoadBalancer Service named platform carrying the zone's annotations. With an
+# edge in front, the load balancer admits the edge's ranges and the zone's own alone, and the Service takes the
+# address the zone pins, which the zone's names resolve to inside the cluster. The image
+# is named here, since this EnvoyProxy replaces the controller's default one, image and all. The proxies bind each
+# listener's own port, allowed the privileged ones by a safe sysctl rather than shifted to 10443 and up, so a Service's
+# port is its container's, as a CNI policing egress before it translates a Service needs (AWS's VPC CNI).
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: platform
+  namespace: envoy-gateway-system
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      useListenerPortAsContainerPort: true
+      envoyDeployment:
+        replicas: 2
+        pod:
+          securityContext:
+            sysctls:
+              - name: net.ipv4.ip_unprivileged_port_start
+                value: "0"
+        container:
+          image: {{ .Values.proxyImage | quote }}
+      envoyPDB:
+        minAvailable: 1
+      envoyService:
+        name: platform
+        type: LoadBalancer
+        {{- with .Values.serviceAnnotations }}
+        annotations:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .Values.sourceRanges }}
+        loadBalancerSourceRanges:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .Values.clusterIP }}
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              clusterIP: {{ . | quote }}
+        {{- end }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: {{ .Values.class }}
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: platform
+    namespace: envoy-gateway-system

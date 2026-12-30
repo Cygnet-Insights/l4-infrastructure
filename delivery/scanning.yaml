@@ -1,0 +1,4 @@
+# generated — edit in custom/, not here
+scanner: trivy
+gate: critical
+severities: CRITICAL

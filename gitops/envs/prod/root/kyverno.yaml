@@ -1,0 +1,45 @@
+# generated — edit in custom/, not here
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kyverno
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: kyverno
+  sources:
+  - repoURL: "oci://ghcr.io/kyverno/charts/kyverno"
+    path: "."
+    targetRevision: "sha256:290ff54d4b7d015ce2ffe5be84b60e2db5a59d8c5dcea772a8f6e32475c2eba2"
+    helm:
+      releaseName: kyverno
+      valueFiles:
+      - "$values/gitops/platform/policy/values/kyverno.yaml"
+      - "$values/custom/gitops/values/kyverno.yaml"
+      - "$values/custom/gitops/envs/prod/values/kyverno.yaml"
+      ignoreMissingValueFiles: true
+  - repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+    targetRevision: prod
+    ref: values
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: "10s"
+        factor: 2
+        maxDuration: "3m"
+    syncOptions:
+    - "CreateNamespace=true"
+    - "ServerSideApply=true"
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: baseline

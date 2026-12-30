@@ -1,0 +1,133 @@
+# Telemetry: vmagent federates from this cluster's Prometheus only the series the allowlist names, stamps each with the
+# client, the environment and the support tier, and remote-writes them to your provider's monitoring; the series
+# vmagent makes of its own scrape (up and scrape_*) are dropped before the write, so the allowlist alone leaves the
+# cluster. Its URL and token are the optional properties telemetry-url and telemetry-token of the store's
+# {client}/{env}/heartbeat, which Secret platform-heartbeat holds beside the heartbeats' URLs; until they are written,
+# the defaults below send to a local port nothing answers, so a cluster not enrolled stays healthy. VictoriaMetrics
+# expands %{...} in its flags at start, and Reloader restarts it when the Secret changes. Its buffer is bounded, and its
+# series capped at the allowlist's total budget.
+{{- $budget := 0 }}
+{{- range .Values.telemetry.allow }}
+{{- $budget = add $budget .budget }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: telemetry
+data:
+  scrape.yaml: |
+    scrape_configs:
+      - job_name: telemetry
+        scrape_interval: 60s
+        honor_labels: true
+        metrics_path: /federate
+        params:
+          match[]:
+            {{- range .Values.telemetry.allow }}
+            - {{ .match | quote }}
+            {{- end }}
+        static_configs:
+          - targets: [kube-prometheus-stack-prometheus.monitoring.svc:9090]
+  relabel.yaml: |
+    - action: drop
+      source_labels: [__name__]
+      regex: up|scrape_.+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: telemetry-defaults
+data:
+  TELEMETRY_URL: http://127.0.0.1:1/api/v1/write
+  TELEMETRY_TOKEN: ""
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: telemetry
+  annotations:
+    reloader.stakater.com/auto: "true"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: telemetry
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: telemetry
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: vmagent
+          image: {{ .Values.telemetry.image | quote }}
+          args:
+            - -promscrape.config=/etc/telemetry/scrape.yaml
+            - -remoteWrite.url=%{TELEMETRY_URL}
+            - -remoteWrite.relabelConfig=/etc/telemetry/relabel.yaml
+            - -remoteWrite.bearerToken=%{TELEMETRY_TOKEN}
+            - {{ printf "-remoteWrite.label=client=%s" .Values.platform.client | quote }}
+            - {{ printf "-remoteWrite.label=env=%s" .Values.platform.environment | quote }}
+            - {{ printf "-remoteWrite.label=sla_tier=%s" .Values.platform.slaTier | quote }}
+            - {{ printf "-remoteWrite.maxHourlySeries=%d" $budget | quote }}
+            - -remoteWrite.tmpDataPath=/var/lib/telemetry
+            - -remoteWrite.maxDiskUsagePerURL=256MB
+            - -httpListenAddr=:8429
+          envFrom:
+            - configMapRef:
+                name: telemetry-defaults
+          env:
+            - name: TELEMETRY_URL
+              valueFrom:
+                secretKeyRef:
+                  name: platform-heartbeat
+                  key: telemetry-url
+                  optional: true
+            - name: TELEMETRY_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: platform-heartbeat
+                  key: telemetry-token
+                  optional: true
+          ports:
+            - name: http
+              containerPort: 8429
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/telemetry
+              readOnly: true
+            - name: buffer
+              mountPath: /var/lib/telemetry
+      volumes:
+        - name: config
+          configMap:
+            name: telemetry
+        - name: buffer
+          emptyDir:
+            sizeLimit: 512Mi

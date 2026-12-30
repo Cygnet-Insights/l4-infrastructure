@@ -1,0 +1,19 @@
+{{- /*
+Prometheus's volume, claimed here under the name its operator's StatefulSet gives it, sized as the profile's
+Prometheus asks, so a bigger profile, regulated's 100Gi, grows it in place: the operator recreates its StatefulSet
+for a new claim template but never grows a claim it made. Argo CD never prunes it, so its metrics outlive a change.
+*/ -}}
+{{- with .Values.prometheus }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  storageClassName: {{ .class | quote }}
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: {{ .storage | quote }}
+{{- end }}

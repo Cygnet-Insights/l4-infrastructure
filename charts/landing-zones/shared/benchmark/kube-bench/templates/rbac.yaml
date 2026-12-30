@@ -1,0 +1,7 @@
+# kube-bench's account, which holds no right and mounts no token: its node and master checks read the host alone.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kube-bench
+  namespace: cis-benchmark
+automountServiceAccountToken: false

@@ -1,0 +1,132 @@
+# ClusterIssuer platform: an ACME CA, Let's Encrypt, ZeroSSL or Google Trust Services on a real zone and Pebble on a
+# test cluster, answered over DNS-01 by the zone's DNS provider with the credentials in Secret platform-dns-credentials,
+# registering its account with the external account binding in Secret platform-acme-eab where the CA asks for one, which
+# it reads at that registration alone; and the wildcard certificate
+# Gateway platform terminates TLS with. A standby of prod also holds a certificate for prod's names, proven in prod's
+# zone by a second solver, each solver kept to its own zone, so the standby serves prod's names the moment they move.
+# A domain the wildcard does not cover has a certificate of its own for its own listener: the zone's own name or one
+# further below it proven over DNS-01 as the wildcard is, and one outside the zone, whose DNS is the client's, over
+# HTTP-01, cert-manager answering the challenge on Gateway platform's plain-HTTP listener, the solver kept to those
+# names alone.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: platform-dns-credentials
+  namespace: {{ .Release.Namespace }}
+type: Opaque
+data:
+  {{- range $key, $value := .Values.credentials }}
+  {{ $key }}: {{ $value | b64enc }}
+  {{- end }}
+{{- with .Values.externalAccount }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: platform-acme-eab
+  namespace: {{ $.Release.Namespace }}
+type: Opaque
+data:
+  hmac: {{ .hmac | b64enc }}
+{{- end }}
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: platform
+spec:
+  acme:
+    server: {{ .Values.acme.server }}
+    email: {{ .Values.acme.email }}
+    {{- with .Values.acme.caBundle }}
+    caBundle: {{ . | b64enc }}
+    {{- end }}
+    privateKeySecretRef:
+      name: platform-acme-account
+    {{- with .Values.externalAccount }}
+    externalAccountBinding:
+      keyID: {{ .keyID | quote }}
+      keySecretRef:
+        name: platform-acme-eab
+        key: hmac
+    {{- end }}
+    solvers:
+      - dns01:
+          {{- toYaml .Values.dns01 | nindent 10 }}
+        {{- with .Values.failover }}
+        selector:
+          dnsZones:
+            - {{ $.Values.zone | quote }}
+      - dns01:
+          {{- toYaml .dns01 | nindent 10 }}
+        selector:
+          dnsZones:
+            - {{ .zone | quote }}
+        {{- end }}
+      {{- with .Values.http01 }}
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - group: gateway.networking.k8s.io
+                kind: Gateway
+                name: {{ .gateway.name }}
+                namespace: {{ .gateway.namespace }}
+                sectionName: {{ .gateway.sectionName }}
+        selector:
+          dnsNames:
+            {{- range .names }}
+            - {{ . | quote }}
+            {{- end }}
+      {{- end }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .Values.gateway.secret }}
+  namespace: {{ .Values.gateway.namespace }}
+spec:
+  secretName: {{ .Values.gateway.secret }}
+  dnsNames:
+    - {{ printf "*.%s" .Values.zone | quote }}
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    kind: ClusterIssuer
+    name: platform
+{{- with .Values.failover }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ printf "%s-failover" $.Values.gateway.secret }}
+  namespace: {{ $.Values.gateway.namespace }}
+spec:
+  secretName: {{ printf "%s-failover" $.Values.gateway.secret }}
+  dnsNames:
+    - {{ printf "*.%s" .zone | quote }}
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    kind: ClusterIssuer
+    name: platform
+{{- end }}
+{{- range .Values.hosts }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .secret }}
+  namespace: {{ $.Values.gateway.namespace }}
+spec:
+  secretName: {{ .secret }}
+  dnsNames:
+    - {{ .hostname | quote }}
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    kind: ClusterIssuer
+    name: platform
+{{- end }}

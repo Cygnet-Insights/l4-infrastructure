@@ -1,0 +1,51 @@
+# cert-manager's controller's metrics, from its pods' metrics port in namespace cert-manager, found by Kubernetes
+# discovery like Argo CD's, so the zone's install needs no metrics Service; and two rules on them, so a certificate
+# whose renewal keeps failing alerts while there is time to act: one that expires within 14 days, and one not ready for
+# an hour. The public names are also watched from outside; these cover every certificate the cluster issues, its
+# internal ones among them.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: cert-manager
+  labels:
+    release: kube-prometheus-stack
+spec:
+  jobName: cert-manager
+  kubernetesSDConfigs:
+    - role: Pod
+      namespaces:
+        names: [cert-manager]
+  relabelings:
+    - sourceLabels:
+        - __meta_kubernetes_pod_label_app_kubernetes_io_name
+        - __meta_kubernetes_pod_label_app_kubernetes_io_component
+        - __meta_kubernetes_pod_container_port_name
+      regex: cert-manager;controller;http-metrics
+      action: keep
+    - sourceLabels: [__meta_kubernetes_pod_name]
+      targetLabel: pod
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: certificates
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: certificates
+      rules:
+        - alert: CertificateExpiresSoon
+          expr: certmanager_certificate_expiration_timestamp_seconds - time() < 14 * 24 * 3600
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: Certificate {{ "{{ $labels.namespace }}" }}/{{ "{{ $labels.name }}" }} expires within 14 days, so its renewal is failing.
+        - alert: CertificateNotReady
+          expr: certmanager_certificate_ready_status{condition="False"} == 1
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: Certificate {{ "{{ $labels.namespace }}" }}/{{ "{{ $labels.name }}" }} has not been ready for an hour.

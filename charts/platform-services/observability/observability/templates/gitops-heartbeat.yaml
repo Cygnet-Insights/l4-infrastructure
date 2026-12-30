@@ -1,0 +1,21 @@
+# The GitOps pulse: alert GitOpsSynced fires while every Argo CD Application is Synced and those of projects root and
+# platform are Healthy, and Alertmanager sends it about hourly to the environment's gitops check (receiver
+# gitops-heartbeat), so a cluster drifting from its repository, or a platform Application failing, stops the pulse and
+# the check pages at its window; the drift report reads that check as argo. A client's workload that is Synced but
+# unhealthy keeps the pulse: its health is the client's own alerting's.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: gitops-heartbeat
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: gitops-heartbeat
+      rules:
+        - alert: GitOpsSynced
+          expr: count(argocd_app_info) unless on() (argocd_app_info{sync_status!="Synced"} or argocd_app_info{project=~"root|platform", health_status!="Healthy"})
+          labels:
+            severity: none
+          annotations:
+            summary: Every Argo CD Application is Synced, and those of projects root and platform are Healthy.

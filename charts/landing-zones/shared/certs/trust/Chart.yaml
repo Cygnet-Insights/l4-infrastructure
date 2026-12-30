@@ -1,0 +1,4 @@
+apiVersion: v2
+name: platform-trust
+description: The zone's internal CA, ClusterIssuer platform-internal, and Bundles platform-trust and platform-internal.
+version: 0.1.0

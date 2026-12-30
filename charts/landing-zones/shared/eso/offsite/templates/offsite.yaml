@@ -1,0 +1,39 @@
+# The zone's offsite store, which the backup service writes to: its endpoint, bucket and region and the access key, in
+# exactly the objectstore shape, published at the {client}/{env}/offsite path the zone is given through the publisher
+# store the zone makes for ServiceAccount platform-system/offsite, which writes that path and nothing else. The
+# endpoint's certificate chains to the zone trust bundle, the file its ca_file names.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: offsite
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: offsite
+type: Opaque
+stringData:
+  endpoint: {{ .Values.endpoint | quote }}
+  bucket: {{ .Values.bucket | quote }}
+  region: {{ .Values.region | quote }}
+  access_key: {{ .Values.credentials.accessKey | quote }}
+  secret_key: {{ .Values.credentials.secretKey | quote }}
+  ca_file: /etc/platform/trust/ca.crt
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: offsite
+spec:
+  refreshInterval: 1m
+  secretStoreRefs:
+    - kind: ClusterSecretStore
+      name: {{ .Values.publisherStore }}
+  selector:
+    secret:
+      name: offsite
+  dataTo:
+    - storeRef:
+        kind: ClusterSecretStore
+        name: {{ .Values.publisherStore }}
+      remoteKey: {{ .Values.path | quote }}

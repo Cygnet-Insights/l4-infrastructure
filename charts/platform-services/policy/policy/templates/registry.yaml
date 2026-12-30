@@ -1,0 +1,55 @@
+# The client's private images: the registry's read credential, which a person writes to the store at
+# {client}/{env}/registry, becomes Secret registry, a docker config, in every namespace an Application labels with its
+# environment, and in Kyverno's own, where the signed images' check reads their signatures with it. Each pod created in
+# those namespaces names it among its pull secrets through the API server's admission policy, which the environment's
+# root applies ahead of every Application, so a workload's chart names none. Rendered once the spec builds an image.
+{{- with .Values.platform.supplyChain.registry }}
+{{- $config := `{{ dict "auths" (dict .server (dict "username" .username "password" .password "auth" (printf "%s:%s" .username .password | b64enc))) | toJson }}` }}
+{{- $key := printf "%s/%s/registry" $.Values.platform.client $.Values.platform.environment }}
+apiVersion: external-secrets.io/v1
+kind: ClusterExternalSecret
+metadata:
+  name: platform-registry
+spec:
+  externalSecretName: registry
+  refreshTime: 1m
+  namespaceSelectors:
+    - matchExpressions:
+        - key: platform/environment
+          operator: Exists
+  externalSecretSpec:
+    refreshInterval: 1h
+    secretStoreRef:
+      kind: ClusterSecretStore
+      name: platform
+    target:
+      name: registry
+      template:
+        type: kubernetes.io/dockerconfigjson
+        engineVersion: v2
+        data:
+          .dockerconfigjson: {{ $config | quote }}
+    dataFrom:
+      - extract:
+          key: {{ $key | quote }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: registry
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: platform
+  target:
+    name: registry
+    template:
+      type: kubernetes.io/dockerconfigjson
+      engineVersion: v2
+      data:
+        .dockerconfigjson: {{ $config | quote }}
+  dataFrom:
+    - extract:
+        key: {{ $key | quote }}
+{{- end }}

@@ -1,0 +1,36 @@
+# Each workload's requests beside the requests the Vertical Pod Autoscaler's recommender would give it, by container
+# and resource: platform:rightsizing:requests from what its pods ask for, platform:rightsizing:target from its
+# VerticalPodAutoscaler, which runs in Off mode and changes nothing. Both are on the telemetry allowlist, so your
+# provider's monitoring lists in the weekly report each container asking for more than twice its target, and sums the
+# quarter's for the cost review. A workload is its pods' app.kubernetes.io/name, which every workload's pods carry.
+# Both sides read kube-state-metrics' series alone: OpenCost exports a kube_pod_labels of its own, and a second series
+# for each pod would leave the join nothing but an error.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cost-rightsizing
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: cost-rightsizing
+      interval: 5m
+      rules:
+        - record: platform:rightsizing:requests
+          expr: >-
+            max by (namespace, workload, container, resource) (
+              label_replace(
+                kube_pod_container_resource_requests{job="kube-state-metrics", resource=~"cpu|memory"}
+                  * on (namespace, pod) group_left (label_app_kubernetes_io_name)
+                  kube_pod_labels{job="kube-state-metrics", label_app_kubernetes_io_name!=""},
+                "workload", "$1", "label_app_kubernetes_io_name", "(.+)"
+              )
+            )
+        - record: platform:rightsizing:target
+          expr: >-
+            max by (namespace, workload, container, resource) (
+              label_replace(
+                kube_verticalpodautoscaler_status_recommendation_containerrecommendations_target,
+                "workload", "$1", "target_name", "(.+)"
+              )
+            )

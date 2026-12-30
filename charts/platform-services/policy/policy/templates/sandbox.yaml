@@ -1,0 +1,29 @@
+{{- with .Values.platform.elevated.privileged }}
+# The privileged workload's namespace, at the privileged profile: every pod there runs in RuntimeClass sandbox, the
+# zone's VM sandbox, without its account's token, so nothing privileged reaches the node or the API server from it.
+# Denied in every profile, the namespace named as platform.yaml renders it.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: sandbox
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: {{ toJson . }}
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  validations:
+    - expression: has(object.spec.runtimeClassName) && object.spec.runtimeClassName == 'sandbox'
+      message: every pod here runs in RuntimeClass sandbox, the zone's VM sandbox
+    - expression: >-
+        has(object.spec.automountServiceAccountToken) && object.spec.automountServiceAccountToken == false
+      message: no pod here mounts its account's token
+{{- end }}

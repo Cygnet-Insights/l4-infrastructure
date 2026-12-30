@@ -1,0 +1,4 @@
+apiVersion: v2
+name: sign-in
+description: The sign-ins the zone's broker signs people in for, published in the store for their proxies.
+version: 0.1.0

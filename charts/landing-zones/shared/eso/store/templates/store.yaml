@@ -1,0 +1,30 @@
+# ClusterSecretStore platform: the one store every ExternalSecret names, its provider the secret store's own; the
+# bridge signs in as ServiceAccount platform-store through the store's Kubernetes auth. Each publisher store is one
+# data service namespace's way in to write its credentials: no other namespace may use it, and it signs in as that
+# namespace's publisher, which writes exactly its services' paths.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: platform-store
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: platform
+spec:
+  provider:
+    {{- toYaml .Values.provider | nindent 4 }}
+{{- range .Values.publishers }}
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: {{ .name }}
+spec:
+  conditions:
+    - namespaces:
+        - {{ .namespace }}
+  provider:
+    {{- toYaml .provider | nindent 4 }}
+{{- end }}

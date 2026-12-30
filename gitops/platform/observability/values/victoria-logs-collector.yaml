@@ -1,0 +1,11 @@
+remoteWrite:
+  - url: http://victoria-logs-single-server.monitoring.svc:9428
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+  - key: platform/pool
+    operator: Exists
+    effect: NoSchedule
+resources:
+  requests: {cpu: 20m, memory: 32Mi}

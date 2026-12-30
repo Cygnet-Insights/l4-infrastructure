@@ -1,0 +1,21 @@
+# etcd's metrics, which Talos serves on each control plane's port 2381 and no pod fronts: control-plane nodes found by
+# Kubernetes discovery, so no address is written into Git.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: kube-etcd
+  labels:
+    release: kube-prometheus-stack
+spec:
+  jobName: kube-etcd
+  kubernetesSDConfigs:
+    - role: Node
+  relabelings:
+    - sourceLabels: [__meta_kubernetes_node_labelpresent_node_role_kubernetes_io_control_plane]
+      regex: "true"
+      action: keep
+    - sourceLabels: [__meta_kubernetes_node_address_InternalIP]
+      targetLabel: __address__
+      replacement: $1:2381
+    - sourceLabels: [__meta_kubernetes_node_name]
+      targetLabel: node

@@ -1,0 +1,82 @@
+# One CronJob for each run: kube-bench on a node of the run's kind, its results as JSON on its output, which the
+# cluster's log collector keeps. It exits 1 when a check it does not skip fails, so the Job fails and the CronJob's last
+# success is the last passing run. A Job runs once, never retried, and never beside the one before it.
+{{- range $run := .Values.runs }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: kube-bench-{{ $run.name }}
+  namespace: cis-benchmark
+  labels:
+    platform/benchmark: {{ $run.name }}
+spec:
+  schedule: {{ $.Values.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            platform/benchmark: {{ $run.name }}
+          annotations:
+            platform/checksum: {{ $.Values.checksum | quote }}
+        spec:
+          serviceAccountName: kube-bench
+          hostPID: true
+          restartPolicy: Never
+          {{- if $run.control_plane }}
+          nodeSelector:
+            node-role.kubernetes.io/control-plane: ""
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+          {{- end }}
+          containers:
+            - name: kube-bench
+              image: {{ $.Values.image | quote }}
+              command:
+                - kube-bench
+                - run
+                - --targets
+                - {{ join "," $run.targets | quote }}
+                - --benchmark
+                - {{ $.Values.benchmark | quote }}
+                {{- if $run.skip }}
+                - --skip
+                - {{ join "," $run.skip | quote }}
+                {{- end }}
+                - --json
+                - --exit-code
+                - "1"
+              securityContext:
+                allowPrivilegeEscalation: false
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              {{- if $run.mounts }}
+              volumeMounts:
+                {{- range $index, $path := $run.mounts }}
+                - name: host-{{ $index }}
+                  mountPath: {{ $path | quote }}
+                  readOnly: true
+                {{- end }}
+              {{- end }}
+          {{- if $run.mounts }}
+          volumes:
+            {{- range $index, $path := $run.mounts }}
+            - name: host-{{ $index }}
+              hostPath:
+                path: {{ $path | quote }}
+            {{- end }}
+          {{- end }}
+{{- end }}

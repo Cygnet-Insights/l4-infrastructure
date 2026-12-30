@@ -1,0 +1,3 @@
+# The cost service's own objects (charts/platform-services/cost/cost): each namespace's hourly cost, recorded from what
+# OpenCost exports. It takes no values; the prices it multiplies by are OpenCost's.
+{}

@@ -1,0 +1,10 @@
+# yours to edit — written once, never changed by an upgrade
+# What OpenTofu leaves on a machine that applies, kept out of this repository: its provider and module downloads, a
+# local state and its backups, saved plans and crash logs. The state lives in its backend (README.md) and holds
+# secrets, so a copy here is a mistake. Add your own patterns below.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log

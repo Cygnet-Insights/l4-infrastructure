@@ -1,0 +1,4 @@
+apiVersion: v2
+name: platform-store
+description: ClusterSecretStore platform, the ServiceAccount the bridge signs in as, and the publisher stores.
+version: 0.2.0

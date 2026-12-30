@@ -1,0 +1,83 @@
+# Gateway platform in platform-system: TLS for the zone's names on listener https, which admits HTTPRoutes from every
+# namespace; listener http admits only the platform's own redirect, so a workload never answers plain HTTP. The zone's
+# own annotations reach the Service the implementation's controller makes for it. A standby of prod also serves prod's
+# names, on listener https-failover with a certificate of prod's zone, so a route naming both attaches to each. A domain
+# the wildcard's certificate does not cover, the zone's own name, a name further below it or one outside it, has a
+# listener of its own with its own certificate, which is the most specific match for its name.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-system
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: platform
+  namespace: platform-system
+spec:
+  gatewayClassName: {{ .Values.class | quote }}
+  {{- with .Values.serviceAnnotations }}
+  infrastructure:
+    annotations:
+      {{- toYaml . | nindent 6 }}
+  {{- end }}
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: {{ printf "*.%s" .Values.zone | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: {{ .Values.tlsSecret }}
+      allowedRoutes:
+        namespaces:
+          from: All
+    {{- with .Values.failover }}
+    - name: https-failover
+      protocol: HTTPS
+      port: 443
+      hostname: {{ printf "*.%s" .zone | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: {{ .tlsSecret }}
+      allowedRoutes:
+        namespaces:
+          from: All
+    {{- end }}
+    {{- range .Values.hosts }}
+    - name: {{ .name }}
+      protocol: HTTPS
+      port: 443
+      hostname: {{ .hostname | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: {{ .tlsSecret }}
+      allowedRoutes:
+        namespaces:
+          from: All
+    {{- end }}
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: https-redirect
+  namespace: platform-system
+spec:
+  parentRefs:
+    - name: platform
+      sectionName: http
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301

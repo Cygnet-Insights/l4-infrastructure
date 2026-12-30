@@ -1,0 +1,5 @@
+apiVersion: v2
+name: runtime-class
+description: The canonical RuntimeClass sandbox, a zone's VM sandbox on the nodes the zone keeps for it.
+type: application
+version: 0.1.0

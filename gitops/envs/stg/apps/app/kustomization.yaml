@@ -1,0 +1,17 @@
+# generated — edit in custom/, not here
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+helmGlobals:
+  chartHome: "../../../../../charts/archetypes"
+helmCharts:
+- name: web
+  releaseName: app
+  namespace: l4-stg
+  valuesFile: values.yaml
+  additionalValuesFiles:
+  - image.yaml
+  - "../../../../../custom/gitops/values/app.yaml"
+  - "../../../../../custom/gitops/envs/stg/values/app.yaml"
+components:
+- "../../../../../custom/gitops/patches/app"
+- "../../../../../custom/gitops/envs/stg/patches/app"

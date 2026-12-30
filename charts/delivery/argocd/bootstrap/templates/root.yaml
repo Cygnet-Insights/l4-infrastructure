@@ -1,0 +1,27 @@
+# The root Application, only once its input is set, after the platform components' checks have passed on the bare
+# zone: an app-of-apps over the environment's root path. Its finalizer cascades a deletion through every child, back to
+# a bare zone. While held, as a rebuild holds it until the environment's data is restored, it syncs nothing by itself,
+# so no app starts on an empty store; holding a running environment pauses its syncs and removes nothing.
+{{- with .Values.root }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: root
+  source:
+    repoURL: {{ $.Values.repository.url | quote }}
+    targetRevision: {{ .revision | quote }}
+    path: {{ .path | quote }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  {{- if not $.Values.hold }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+  {{- end }}
+{{- end }}

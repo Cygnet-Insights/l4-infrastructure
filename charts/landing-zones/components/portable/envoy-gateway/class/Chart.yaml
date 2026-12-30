@@ -1,0 +1,4 @@
+apiVersion: v2
+name: envoy-gateway-class
+description: GatewayClass envoy-gateway and the EnvoyProxy its Gateways run as.
+version: 0.1.0

@@ -1,0 +1,5 @@
+# The zone's VM sandbox: the handler its nodes' container runtime runs a pod in, the labels of the nodes it keeps for
+# it, which carry the taint platform/sandbox, and the cost of each pod's virtual machine, which the scheduler counts.
+handler: ""
+nodeSelector: {}
+overhead: {}

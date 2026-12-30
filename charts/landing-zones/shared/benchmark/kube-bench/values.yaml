@@ -1,0 +1,7 @@
+# kube-bench's image, by digest, the benchmark it runs, when, and each run: its name, the targets it checks, the
+# checks it skips, whether it runs on a control plane, and the host paths it reads.
+image: ""
+schedule: "17 4 * * 0"
+benchmark: ""
+runs: []
+checksum: ""

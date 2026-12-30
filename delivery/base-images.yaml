@@ -1,0 +1,7 @@
+# yours to edit — written once, never changed by an upgrade
+# The base image each preset's app builds start from. The base-images workflow builds
+# delivery/base-images/<preset>/ into your registry, signs it with your key and writes its digest here
+# through a pull request; until its first run the digest is zero, and an app build stops, naming that workflow.
+python-django:
+  image: ghcr.io/cygnet-insights/base/python-django
+  digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"

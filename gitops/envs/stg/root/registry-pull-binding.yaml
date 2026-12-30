@@ -1,0 +1,9 @@
+# generated — edit in custom/, not here
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: platform-registry-pull
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  policyName: platform-registry-pull

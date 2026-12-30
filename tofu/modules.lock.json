@@ -1,0 +1,89 @@
+{
+  "modules": [
+    {
+      "module": "delivery/argocd",
+      "sha256": "sha256:1834f5cbc36fbcddf317a52fa19ebcd302df055cea8db1805bc1ef6ce33dcfa3",
+      "version": "0.10.0"
+    },
+    {
+      "module": "landing-zones/components/aws/ebs-csi",
+      "sha256": "sha256:fc7bf2c9961461b4e48735094e5b2acc99b5481c8bfb21849cebe4815f2392e5",
+      "version": "0.2.0"
+    },
+    {
+      "module": "landing-zones/components/aws/pod-identity",
+      "sha256": "sha256:64b7b36d9442244d7a827fedd5f8f002e7372f0b409e3b52673e41a63c07727e",
+      "version": "0.3.0"
+    },
+    {
+      "module": "landing-zones/components/aws/route53",
+      "sha256": "sha256:38b7f96ad2de8c3b58e5270a0f5258f2bb278d0fc36908210310e8bf9dc242d7",
+      "version": "0.3.1"
+    },
+    {
+      "module": "landing-zones/components/aws/secrets-manager",
+      "sha256": "sha256:11a82e3f7b447701f7a5dcf8a6ce5a6f5ca8361ca8d4d06a5db65c9c37410a5a",
+      "version": "0.2.1"
+    },
+    {
+      "module": "landing-zones/components/portable/cert-manager",
+      "sha256": "sha256:18bf6227c949e393b26a99829f8d4094dbcd6cfef9e07757bb270a5c863fb15c",
+      "version": "0.11.0"
+    },
+    {
+      "module": "landing-zones/components/portable/dex",
+      "sha256": "sha256:330134883958a4d7f6bf154fdb8ea2fa7419c608d61537827171a8c09904fa05",
+      "version": "0.7.0"
+    },
+    {
+      "module": "landing-zones/components/portable/envoy-gateway",
+      "sha256": "sha256:b2a3eabb93fc1575b0ace52ae951b80d54ac25bffa9d7c46138c44c408505815",
+      "version": "0.5.0"
+    },
+    {
+      "module": "landing-zones/profiles/aws-eks",
+      "sha256": "sha256:80f7a70cc3106964be156d6319703f07e88c14984a64d032b4a35475c4c3dd27",
+      "version": "0.11.0"
+    },
+    {
+      "module": "landing-zones/shared/benchmark",
+      "sha256": "sha256:0a5098082b2e884df99d3cc05238c2d79da50598a6818402c2720e18d5f86016",
+      "version": null
+    },
+    {
+      "module": "landing-zones/shared/certs",
+      "sha256": "sha256:17269d91ea61ec5dae72e1a11be37e84c6cea6bd0dd5aaa4a93060daa189c446",
+      "version": null
+    },
+    {
+      "module": "landing-zones/shared/eso",
+      "sha256": "sha256:a84bb32b90b1f42c33ff954783f667a3d03bd4b0c3b17157d5f82021e081e789",
+      "version": null
+    },
+    {
+      "module": "landing-zones/shared/external-dns",
+      "sha256": "sha256:1acc1ede5dd7556b4cca191da4afcf83a69f388de283e961d781b1428c0e9e42",
+      "version": null
+    },
+    {
+      "module": "landing-zones/shared/gateway-api",
+      "sha256": "sha256:ebab91e281e0fbf94cc73d4733c9b88cc73005c9b63b013b89c6a382d7fd0d0a",
+      "version": null
+    },
+    {
+      "module": "landing-zones/shared/platform-gateway",
+      "sha256": "sha256:13a0ce44f3d24ee6c607b0311de5a6a002b5b49bcbf557cdebac78000ab61ba1",
+      "version": null
+    },
+    {
+      "module": "landing-zones/shared/runtime",
+      "sha256": "sha256:ff5fc3a966da41ddb5ccd1a76ad6f5db4a5187df9ae6cc56944f2da22bb1888f",
+      "version": null
+    },
+    {
+      "module": "landing-zones/shared/sandbox",
+      "sha256": "sha256:3cbc5d553cf81d81fc7d9acd3ca1bd12dc0c4cd2c62b9db720a15d73067f1001",
+      "version": null
+    }
+  ]
+}

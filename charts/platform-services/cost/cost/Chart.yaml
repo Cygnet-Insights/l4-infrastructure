@@ -1,0 +1,4 @@
+apiVersion: v2
+name: cost
+description: The cost service's own objects - each namespace's hourly cost as the cluster's Prometheus records it.
+version: 0.1.0

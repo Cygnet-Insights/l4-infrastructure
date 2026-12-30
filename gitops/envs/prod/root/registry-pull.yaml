@@ -1,0 +1,31 @@
+# generated — edit in custom/, not here
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: platform-registry-pull
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: IfNeeded
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+      - key: platform/environment
+        operator: Exists
+    resourceRules:
+    - apiGroups:
+      - ""
+      apiVersions:
+      - v1
+      operations:
+      - CREATE
+      resources:
+      - pods
+  matchConditions:
+  - name: not-named-yet
+    expression: "!has(object.spec.imagePullSecrets) || !object.spec.imagePullSecrets.exists(secret, secret.name == 'registry')"
+  mutations:
+  - patchType: JSONPatch
+    jsonPatch:
+      expression: "has(object.spec.imagePullSecrets) ? [JSONPatch{op: \"add\", path: \"/spec/imagePullSecrets/-\", value: Object.spec.imagePullSecrets{name: \"registry\"}}] : [JSONPatch{op: \"add\", path: \"/spec/imagePullSecrets\", value: [Object.spec.imagePullSecrets{name: \"registry\"}]}]"

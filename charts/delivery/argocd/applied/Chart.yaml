@@ -1,0 +1,4 @@
+apiVersion: v2
+name: platform-applied
+description: The platform's version each OpenTofu root of this environment was last applied at.
+version: 0.1.0

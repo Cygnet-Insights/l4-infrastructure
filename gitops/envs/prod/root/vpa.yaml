@@ -1,0 +1,45 @@
+# generated — edit in custom/, not here
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: vpa
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: opencost
+  sources:
+  - repoURL: "https://kubernetes.github.io/autoscaler"
+    chart: vertical-pod-autoscaler
+    targetRevision: "0.18.0"
+    helm:
+      releaseName: vpa
+      valueFiles:
+      - "$values/gitops/platform/cost/values/vpa.yaml"
+      - "$values/custom/gitops/values/vpa.yaml"
+      - "$values/custom/gitops/envs/prod/values/vpa.yaml"
+      ignoreMissingValueFiles: true
+  - repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+    targetRevision: prod
+    ref: values
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: "10s"
+        factor: 2
+        maxDuration: "3m"
+    syncOptions:
+    - "CreateNamespace=true"
+    - "ServerSideApply=true"
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: restricted

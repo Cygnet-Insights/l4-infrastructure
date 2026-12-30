@@ -1,0 +1,5 @@
+apiVersion: v2
+name: gateway-api
+description: The Gateway API standard-channel CRDs of its v1.6.3 release, https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.6.3.
+version: 1.6.3
+appVersion: "1.6.3"

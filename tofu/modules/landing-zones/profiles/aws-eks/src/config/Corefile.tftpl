@@ -1,0 +1,23 @@
+.:53 {
+    errors
+    health {
+        lameduck 5s
+    }
+    ready
+%{ if gateway != null ~}
+%{ for host in hosts ~}
+    rewrite stop name exact ${host} ${gateway} answer auto
+%{ endfor ~}
+    rewrite stop name regex ^.+\.${zone}\.?$ ${gateway} answer auto
+%{ endif ~}
+    kubernetes cluster.local in-addr.arpa ip6.arpa {
+        pods insecure
+        fallthrough in-addr.arpa ip6.arpa
+    }
+    prometheus :9153
+    forward . /etc/resolv.conf
+    cache 30
+    loop
+    reload
+    loadbalance
+}

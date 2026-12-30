@@ -1,0 +1,40 @@
+# generated — edit in custom/, not here
+archetype: web
+client: l4
+environment: stg
+name: app
+port: 8000
+probes:
+  liveness:
+    httpGet:
+      path: /healthz
+      port: http
+  readiness:
+    httpGet:
+      path: /readyz
+      port: http
+resources:
+  requests:
+    cpu: "250m"
+    memory: "256Mi"
+  limits:
+    cpu: "1"
+    memory: "512Mi"
+env: {}
+needs: []
+runAs:
+  uid: 65532
+  gid: 65532
+scaling:
+  min: 2
+  max: 4
+  cpu: 75
+rightsizing: true
+domains:
+- app.stg.l4.example.com
+gateway:
+  namespace: envoy-gateway-system
+  labels:
+    gateway.envoyproxy.io/owning-gateway-name: platform
+    gateway.envoyproxy.io/owning-gateway-namespace: platform-system
+  port: 443

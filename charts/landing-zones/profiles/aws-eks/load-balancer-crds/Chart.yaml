@@ -1,0 +1,8 @@
+apiVersion: v2
+name: aws-load-balancer-controller-crds
+description: The CRDs of chart aws-load-balancer-controller 3.8.0, which its own release skips, so they move with its pin.
+version: 3.8.0
+appVersion: "3.8.0"
+dependencies:
+  - name: definitions
+    version: 3.8.0

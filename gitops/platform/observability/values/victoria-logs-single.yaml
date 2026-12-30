@@ -1,0 +1,10 @@
+server:
+  mode: deployment
+  persistentVolume:
+    enabled: true
+    storageClassName: standard
+    size: 10Gi
+    annotations:
+      argocd.argoproj.io/sync-options: Prune=false
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}

@@ -1,0 +1,89 @@
+# The zone's trust: a self-signed root issues the internal CA platform-internal-ca, behind ClusterIssuer
+# platform-internal, which signs in-cluster services' certificates; Bundle platform-trust writes ConfigMap
+# platform-trust (key ca.crt) into every namespace with the public roots, that CA, and every ConfigMap in this
+# namespace labelled platform/trust=extra: the zone's extraCas here, and whatever a test cluster adds (Pebble's root).
+# The same roots go beside it as a PKCS#12 trust store, truststore.p12, for JVM clients, which read no PEM bundle: with
+# no password, as a trust store holds nothing secret, and in profile Modern2023, which Java 20 and later and OpenSSL 3
+# read where the default LegacyRC2 needs their legacy providers. Bundle platform-internal writes ConfigMap
+# platform-internal (key ca.crt) into every namespace with that internal CA alone, one certificate, for a client that
+# reads only the first certificate of the file it is given, such as Prisma's sslcert, which the bundle's public roots
+# would come before.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: platform-internal-root
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: platform-internal-ca
+  namespace: {{ .Release.Namespace }}
+spec:
+  isCA: true
+  commonName: platform internal CA
+  secretName: platform-internal-ca
+  duration: 87600h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    kind: ClusterIssuer
+    name: platform-internal-root
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: platform-internal
+spec:
+  ca:
+    secretName: platform-internal-ca
+{{- with .Values.extraCas }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-extra-cas
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    platform/trust: extra
+data:
+  ca.crt: {{ . | quote }}
+{{- end }}
+---
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: platform-trust
+spec:
+  sources:
+    - useDefaultCAs: true
+    - secret:
+        name: platform-internal-ca
+        key: ca.crt
+    - configMap:
+        selector:
+          matchLabels:
+            platform/trust: extra
+        key: ca.crt
+  target:
+    configMap:
+      key: ca.crt
+    additionalFormats:
+      pkcs12:
+        key: truststore.p12
+        profile: Modern2023
+---
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: platform-internal
+spec:
+  sources:
+    - secret:
+        name: platform-internal-ca
+        key: ca.crt
+  target:
+    configMap:
+      key: ca.crt

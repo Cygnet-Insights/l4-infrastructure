@@ -1,0 +1,50 @@
+image:
+  repository: docker.io/velero/velero
+  tag: v1.18.5
+  digest: sha256:cb6211a50cc2e14392399b071ff2346585edf5f93a5039b61a5f3f7f88aab71e
+serviceAccount:
+  server:
+    name: velero-server
+deployNodeAgent: true
+snapshotsEnabled: false
+upgradeCRDs: false
+credentials:
+  useSecret: true
+  existingSecret: velero-offsite
+extraVolumes:
+  - name: platform-trust
+    configMap:
+      name: platform-trust
+extraVolumeMounts:
+  - name: platform-trust
+    mountPath: /etc/platform/trust
+    readOnly: true
+configuration:
+  backupStorageLocation: []
+  volumeSnapshotLocation: []
+  defaultVolumesToFsBackup: true
+  extraEnvVars:
+    - name: SSL_CERT_FILE
+      value: /etc/platform/trust/ca.crt
+nodeAgent:
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+    - key: platform/pool
+      operator: Exists
+      effect: NoSchedule
+  extraVolumes:
+    - name: platform-trust
+      configMap:
+        name: platform-trust
+  extraVolumeMounts:
+    - name: platform-trust
+      mountPath: /etc/platform/trust
+      readOnly: true
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    additionalLabels:
+      release: kube-prometheus-stack

@@ -1,0 +1,55 @@
+# The security floor: what every workload outside the platform's own namespaces keeps — no privilege escalation, no
+# privileged container, no host path, a read-only root filesystem and a memory limit, which lib-app always sets. The
+# standard profile audits and warns, and lets a pod in when Kyverno can't answer; regulated denies, and refuses one
+# then. Platform namespaces are excluded by name, the same list Argo CD keeps every project out of. In the privileged
+# workload's namespace alone, its pod of RuntimeClass sandbox, a virtual machine of its own, may run privileged and
+# escalate inside it, as platform.yaml asks. A person's debug container, an ephemeral one, is held to the same but the
+# memory limit, which Kubernetes lets no ephemeral container carry.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: security-floor
+spec:
+  validationActions: {{ toJson .Values.floor.validationActions }}
+  failurePolicy: {{ .Values.floor.failurePolicy }}
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: {{ toJson .Values.floor.excludedNamespaces }}
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods, pods/ephemeralcontainers]
+  variables:
+    - name: containers
+      expression: >-
+        (has(object.spec.initContainers) ? object.spec.initContainers : []) + object.spec.containers
+    - name: every
+      expression: >-
+        variables.containers + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+    - name: sandboxed
+      expression: >-
+        request.namespace in {{ toJson .Values.platform.elevated.privileged }}
+        && has(object.spec.runtimeClassName) && object.spec.runtimeClassName == 'sandbox'
+  validations:
+    - expression: >-
+        variables.sandboxed || variables.every.all(c, has(c.securityContext)
+        && has(c.securityContext.allowPrivilegeEscalation) && c.securityContext.allowPrivilegeEscalation == false)
+      message: every container sets allowPrivilegeEscalation false
+    - expression: >-
+        variables.sandboxed || variables.every.all(c, !has(c.securityContext) || !has(c.securityContext.privileged)
+        || c.securityContext.privileged == false)
+      message: no container is privileged
+    - expression: >-
+        !has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.hostPath))
+      message: no volume is a host path
+    - expression: >-
+        variables.every.all(c, has(c.securityContext) && has(c.securityContext.readOnlyRootFilesystem)
+        && c.securityContext.readOnlyRootFilesystem == true)
+      message: every container has a read-only root filesystem
+    - expression: >-
+        variables.containers.all(c, has(c.resources) && has(c.resources.limits) && 'memory' in c.resources.limits)
+      message: every container sets a memory limit

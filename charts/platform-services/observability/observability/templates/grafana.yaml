@@ -1,0 +1,31 @@
+# Grafana's admin, generated once in the cluster by External Secrets' password generator and never refreshed, so no
+# password is in Git and none renders at random under Argo CD.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: grafana-admin
+spec:
+  length: 32
+  digits: 6
+  symbols: 0
+  noUpper: false
+  allowRepeat: true
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: grafana-admin
+spec:
+  refreshInterval: "0"
+  target:
+    name: grafana-admin
+    template:
+      data:
+        admin-user: admin
+        admin-password: {{ "{{ .password }}" | quote }}
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: grafana-admin

@@ -1,0 +1,49 @@
+# generated — edit in custom/, not here
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cost
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "9"
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: opencost
+  sources:
+  - repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+    targetRevision: main
+    path: charts/platform-services/cost/cost
+    helm:
+      releaseName: cost
+      valueFiles:
+      - "$values/gitops/platform/cost/values/cost.yaml"
+      - "$values/custom/gitops/values/cost.yaml"
+      - "$values/custom/gitops/envs/stg/values/cost.yaml"
+      ignoreMissingValueFiles: true
+      valuesObject:
+        platform:
+          client: l4
+          environment: stg
+  - repoURL: "git@github.com:cygnet-insights/l4-infrastructure.git"
+    targetRevision: main
+    ref: values
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: "10s"
+        factor: 2
+        maxDuration: "3m"
+    syncOptions:
+    - "CreateNamespace=true"
+    - "ServerSideApply=true"
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: restricted

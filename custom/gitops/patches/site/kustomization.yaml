@@ -1,0 +1,6 @@
+# yours to edit — written once, never changed by an upgrade
+# Your kustomize patches on this app in every environment, applied after the chart renders (docs/CUSTOMIZING.md, Patches).
+# Keep the file: the app's build reads it, so one with no patches lists none.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches: []

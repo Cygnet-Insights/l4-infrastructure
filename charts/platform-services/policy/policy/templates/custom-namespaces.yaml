@@ -1,0 +1,24 @@
+# Every namespace of the client's own apps, custom-<app>, enforces Pod Security's restricted profile, as Argo CD makes
+# it: a client's app may carry its own Namespace, which project custom admits by that name, but never relabels one,
+# its own or another app's, to a looser profile, which would admit a pod that owns its node.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: custom-namespaces-restricted
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [namespaces]
+  matchConditions:
+    - name: a-custom-namespace
+      expression: object.metadata.name.startsWith('custom-')
+  validations:
+    - expression: >-
+        has(object.metadata.labels) &&
+        object.metadata.labels[?'pod-security.kubernetes.io/enforce'].orValue('') == 'restricted'
+      message: a namespace of the client's own apps enforces Pod Security's restricted profile, and keeps it

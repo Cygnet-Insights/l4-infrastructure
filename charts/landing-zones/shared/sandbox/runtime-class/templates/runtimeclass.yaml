@@ -1,0 +1,19 @@
+# RuntimeClass sandbox, by its canonical name, as the StorageClasses are: a privileged workload's pod runs in a virtual
+# machine of its own, on the nodes the zone keeps for the sandbox, which only such a pod tolerates.
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: sandbox
+handler: {{ required "the sandbox's handler" .Values.handler | quote }}
+{{- with .Values.overhead }}
+overhead:
+  podFixed:
+    {{- toYaml . | nindent 4 }}
+{{- end }}
+scheduling:
+  nodeSelector:
+    {{- required "the sandbox's nodes" .Values.nodeSelector | toYaml | nindent 4 }}
+  tolerations:
+    - key: platform/sandbox
+      operator: Exists
+      effect: NoSchedule
