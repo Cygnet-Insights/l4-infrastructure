@@ -5,10 +5,10 @@
       "sha256": "sha256:0f5303cc85ee572d49d245fe79a7f919df522ec48627611db1d335eca9518418"
     },
     ".github/workflows/build-app.yml": {
-      "sha256": "sha256:c87cd4c7b07a9220159dd5aaf48aa2c44face58717231040524625340a380c54"
+      "sha256": "sha256:424cbf72ebee114ee6b771129c379ae0d2cc9cc16911010dbc9773401dd0fbfc"
     },
     ".github/workflows/build-site.yml": {
-      "sha256": "sha256:c478e1667ee1e86538eb2259ef9ab853f59891d166306304f469253e91c2bc59"
+      "sha256": "sha256:1f7b5789336f2007d511a3c49db7e510e7e37efba83573228b8ae013b2e13690"
     },
     ".github/workflows/build.yml": {
       "sha256": "sha256:0edbd801bb2c5e17cf36cff9ee06aea05c1467997a326e1ec72149e629eb1b88"
@@ -17,10 +17,10 @@
       "sha256": "sha256:b20b2e8841db424582df358e1654c91671aa416e36bd967793c378e1978fae21"
     },
     ".github/workflows/preview-app.yml": {
-      "sha256": "sha256:030159294ebeea3b5ecda5ad7f2b85fe28dacd7a60e43047c93f683c1c98abb6"
+      "sha256": "sha256:9140427d3e572031d794132c597134ba139efba8e46ca015148ffebdee6c0a73"
     },
     ".github/workflows/preview-site.yml": {
-      "sha256": "sha256:352743616dbea146061ba9017ae7312c260bf90c50795cdd9dce52c9b2dfa525"
+      "sha256": "sha256:8741815b23c10df6d8ebeb20f484611a22a9f8f7e1f3662827ee4ef4d98e7ffd"
     },
     ".github/workflows/preview.yml": {
       "sha256": "sha256:39be0c7373ff1fee062063d5870e97007d50c46ee8381d33158f52559d3792cf"
@@ -735,7 +735,7 @@
       "sha256": "sha256:059a7ad827cada09d3d8dbee03e3c290e0b33475568c84f820fc43abbcc7fbdf"
     },
     "delivery/scanning.yaml": {
-      "sha256": "sha256:5d5d151f4c04876df81176768ac4a93c765f7653f16e9bb51bc6c8fb857de556"
+      "sha256": "sha256:85b30fbd37707e8ca1934b67a102852a3ca4af588ee4fc71bb91c4d0c3ef99c1"
     },
     "docs/ARCHITECTURE.md": {
       "sha256": "sha256:d2a129b2eee41b072d60fee92ffe546499d1248b4b6fd89b5695adbad3e53437"
@@ -1356,5 +1356,5 @@
       "version": null
     }
   },
-  "spec_digest": "sha256:ced034b1c67d4386c5659554618f9111562f2744275861b6036931c35b065aeb"
+  "spec_digest": "sha256:ec9885120497234e021ec8accca5da2aac22558e47b33d101f9f14ec42a339cd"
 }

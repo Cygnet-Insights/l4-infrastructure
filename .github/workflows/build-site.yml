@@ -27,7 +27,7 @@ jobs:
       image: ghcr.io/cygnet-insights/site
       preset: ""
       dockerfile: Dockerfile
-      scanner: trivy
+      scanner: grype
       gate: critical
       severities: CRITICAL
     secrets:
