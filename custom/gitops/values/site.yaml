@@ -1,5 +1,1 @@
-# yours to edit — written once, never changed by an upgrade
-# Your values for this app in every environment, over the generated gitops/envs/<env>/apps/<app>/values.yaml: any key
-# its chart's values.schema.json admits (docs/CUSTOMIZING.md, An app's values). Keep the file: the app's build reads it, so
-# an empty one is {}.
-{}
+l4Unknown: true
