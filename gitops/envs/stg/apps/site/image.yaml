@@ -1,4 +1,4 @@
 # yours to edit — written once, never changed by an upgrade
 # The image this app runs in this environment. CI's digest-bump commit rewrites it after each build, and until the
 # first one it names no image that exists, so the app waits for its first build.
-image: "ghcr.io/cygnet-insights/site@sha256:f658564d4bd2579043e5bac82dbfe8ec037606463087d54393c8d9a19aeede4c"
+image: "ghcr.io/cygnet-insights/site@sha256:40022908841408eeaabdc48a21be30a355ab914ebd82d3e97561efeaf37bbe76"
